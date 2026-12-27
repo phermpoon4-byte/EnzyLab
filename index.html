@@ -2,17 +2,78 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Explore enzyme kinetics, UV–Vis experiments, GA₃ structures and cereal malting with EnzyLab’s bilingual virtual biochemistry lab."
+    />
+    <meta name="theme-color" content="#edf4ff" />
+    <meta property="og:title" content="EnzyLab • Virtual Biochemistry Lab" />
+    <meta
+      property="og:description"
+      content="Explore enzyme kinetics, real 3D molecular structures and GA₃ assays in English and Thai."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://phermpoon4-byte.github.io/EnzyLab/"
+    />
+    <meta
+      property="og:image"
+      content="https://phermpoon4-byte.github.io/EnzyLab/preview.webp"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="EnzyLab • Virtual Biochemistry Lab" />
+    <meta
+      name="twitter:description"
+      content="Study enzyme kinetics, cereal malting and GA₃ signaling in an interactive 3D lab."
+    />
+    <meta
+      name="twitter:image"
+      content="https://phermpoon4-byte.github.io/EnzyLab/preview.webp"
+    />
     <link rel="icon" href="./mark.svg" />
     <title>EnzyLab • Virtual Biochemistry Lab</title>
-    <script type="module" crossorigin src="./assets/index-aPsFscUV.js"></script>
+    <style>
+      html.dark {
+        background: #091528;
+        color: #eef4ff;
+        color-scheme: dark;
+      }
+      #boot {
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        height: 90vh;
+        text-align: center;
+        font: 600 20px system-ui;
+      }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem("enzylab.theme") === "dark")
+          document.documentElement.classList.add("dark");
+      } catch {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-CezxplZt.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/_commonjsHelpers-CqkleIqs.js">
     <link rel="modulepreload" crossorigin href="./assets/react-DdTXUHmr.js">
     <link rel="modulepreload" crossorigin href="./assets/once-Bme9xJEm.js">
     <link rel="modulepreload" crossorigin href="./assets/recharts-QjovKIrk.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DBFmFPAU.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-D80dFp9a.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" role="status">
+        EnzyLab<progress aria-label="Loading / กำลังโหลด"></progress>
+      </div>
+    </div>
+    <noscript
+      >Enable JavaScript to explore EnzyLab. กรุณาเปิดใช้งาน JavaScript
+      เพื่อใช้ห้องแล็บ</noscript
+    >
   </body>
 </html>

@@ -1,0 +1,1 @@
+import{j as t}from"./react-DdTXUHmr.js";import{k as o}from"./math-BM4YFbbd.js";import"./_commonjsHelpers-CqkleIqs.js";function n({tex:r}){return t.jsx("div",{className:"formula",dangerouslySetInnerHTML:{__html:o.renderToString(r)}})}export{n as default};
