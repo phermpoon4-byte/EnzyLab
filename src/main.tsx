@@ -1,0 +1,371 @@
+import { createRoot } from "react-dom/client";
+import { useState, useEffect, useMemo, useRef } from "react";
+import {
+  FlaskConical,
+  BookOpen,
+  ChartNoAxesCombined,
+  Globe,
+  CircleHelp,
+  Pipette,
+  Play,
+  Pause,
+  Check,
+  ChevronDown,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-thai";
+import "katex/dist/katex.min.css";
+import "./styles.css";
+import {
+  advance,
+  defaults,
+  fresh,
+  snapshot,
+  type Settings,
+} from "./science/model";
+import { Language, Modal, Formula } from "./ui";
+import { Parameters, Bath, Instrument, Optics } from "./Controls";
+import { KineticPlot, Standard, format } from "./analysis/Plots";
+import { Notebook, Protocol, Statistics } from "./analysis/Notebook";
+import { runProtocol, type Row, type Plan } from "./analysis/records";
+import { Scene } from "./scene3d/Scene";
+import type { Device } from "./scene3d/World";
+
+type Overlay = Device | "help" | "mm" | "lb" | null;
+const example = () => advance(defaults, fresh(defaults), 30);
+function saved<T>(key: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function App() {
+  const [thai, setThai] = useState(() => saved("enzylab.thai", false));
+  const t = (en: string, th: string) => (thai ? th : en);
+  const [page, navigate] = useState(0);
+  const [modal, open] = useState<Overlay>(null);
+  const [p, set] = useState(defaults);
+  const [sample, load] = useState(example);
+  const [status, state] = useState<"ready" | "running" | "paused">("ready");
+  const [rows, save] = useState<Row[]>(() => saved("enzylab.rows.1", []));
+  const [plan, setPlan] = useState<Plan>({
+    groups: [
+      "Serial dilution",
+      "Positive control",
+      "Negative control",
+      "Sample blank",
+    ],
+    factor: 2,
+    replicates: 3,
+    seconds: 30,
+  });
+  const [toast, notify] = useState(0);
+  const [storageError, error] = useState(false);
+  const running = status === "running";
+  const data = useMemo(() => snapshot(p, sample), [p, sample]);
+  useEffect(() => {
+    document.documentElement.lang = thai ? "th" : "en";
+    try {
+      localStorage.setItem("enzylab.thai", JSON.stringify(thai));
+    } catch {
+      error(true);
+    }
+  }, [thai]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("enzylab.rows.1", JSON.stringify(rows));
+      error(false);
+    } catch {
+      error(true);
+    }
+  }, [rows]);
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = setTimeout(() => notify(0), 3000);
+    return () => clearTimeout(timeout);
+  }, [toast]);
+  const last = useRef(0);
+  function tick() {
+    const now = performance.now();
+    const dt = (now - last.current) / 1000;
+    last.current = now;
+    load((s) => advance(p, s, dt));
+  }
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [running, p]);
+  function start() {
+    if (status === "ready") load(fresh(p));
+    if (running) tick();
+    else last.current = performance.now();
+    state(running ? "paused" : "running");
+  }
+  function update(part: Partial<Settings>) {
+    if (running) tick();
+    const next = { ...p, ...part };
+    set(next);
+    if (["substrate", "enzyme", "mode", "inhibitor"].some((k) => k in part)) {
+      load(fresh(next));
+      state("ready");
+    }
+  }
+  function record() {
+    save((prev) => [
+      ...prev,
+      {
+        ...data,
+        treatment: "Manual",
+        replicate: 1,
+        batch: new Date().toISOString(),
+      },
+    ]);
+    notify(Date.now());
+  }
+  const titles = [
+    t("Enzyme Kinetics", "จลนศาสตร์เอนไซม์"),
+    t("Data Analysis", "วิเคราะห์ข้อมูล"),
+    t("Lab Notebook", "สมุดบันทึก"),
+  ];
+  const dialogs = {
+    help: t("Lab guide", "คู่มือห้องแล็บ"),
+    uv: t("Spectrophotometer", "เครื่องวัดการดูดกลืนแสง"),
+    rack: t("Pipette Protocol", "จัดชุดทดลองด้วยปิเปต"),
+    bath: t("Water Bath", "อ่างน้ำควบคุมอุณหภูมิ"),
+    cell: t("Cuvette", "คิวเวตต์"),
+    mm: t("Rate model", "แบบจำลองอัตรา"),
+    lb: t("Double reciprocal plot", "กราฟส่วนกลับคู่"),
+  };
+  const protocol = () => open("rack");
+  const context = { p, update };
+  return (
+    <Language.Provider value={thai}>
+      <header>
+        <div className="shell row">
+          <button className="brand" onClick={() => navigate(0)}>
+            <img src="./mark.svg" alt="" />
+            <span>
+              Enzy<span>Lab</span>
+            </span>
+          </button>
+          <nav>
+            {[FlaskConical, ChartNoAxesCombined, BookOpen].map((Icon, i) => (
+              <button
+                key={i}
+                aria-current={page === i ? "page" : undefined}
+                onClick={() => navigate(i)}
+              >
+                <Icon />
+                {
+                  [
+                    t("Virtual Lab", "ห้องแล็บ"),
+                    titles[1],
+                    t("Notebook", "สมุดบันทึก"),
+                  ][i]
+                }
+                {i === 2 && rows.length > 0 && <small>{rows.length}</small>}
+              </button>
+            ))}
+          </nav>
+          <div className="utilities">
+            <div className="language">
+              <Globe size={18} />
+              {thai ? "TH" : "EN"}
+              <ChevronDown size={14} />
+              <select
+                aria-label="Language"
+                value={thai ? "th" : "en"}
+                onChange={(e) => setThai(e.target.value === "th")}
+              >
+                <option value="en">English</option>
+                <option value="th">ภาษาไทย</option>
+              </select>
+            </div>
+            <button
+              className="icon"
+              title={dialogs.help}
+              onClick={() => open("help")}
+            >
+              <CircleHelp size={21} />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="shell">
+        <div className="row title">
+          <div className="flex gap-4 items-center">
+            <h1>{titles[page]}</h1>
+            {(page === 0 || running) && (
+              <span className={"status " + status}>
+                <i />
+                {running
+                  ? t("Running", "กำลังทดลอง")
+                  : status === "ready"
+                    ? t("Ready", "พร้อม")
+                    : t("Paused", "หยุดชั่วคราว")}
+              </span>
+            )}
+          </div>
+          <div className="flex gap-3 actions">
+            <button className="secondary" onClick={protocol}>
+              <Pipette />
+              {t("Protocol", "ชุดทดลอง")}
+            </button>
+            {page === 0 || running ? (
+              <button className="primary" onClick={start}>
+                {running ? (
+                  <Pause fill="currentColor" />
+                ) : (
+                  <Play fill="currentColor" />
+                )}
+                {running
+                  ? t("Pause", "หยุดชั่วคราว")
+                  : status === "paused"
+                    ? t("Resume", "ทำต่อ")
+                    : t("Run Experiment", "เริ่มทดลอง")}
+              </button>
+            ) : (
+              <button className="primary" onClick={() => navigate(0)}>
+                <FlaskConical />
+                {t("Virtual Lab", "ห้องแล็บ")}
+              </button>
+            )}
+          </div>
+        </div>
+        {storageError && (
+          <p role="alert">
+            {t(
+              "Browser storage unavailable. Export before leaving.",
+              "บันทึกในเบราว์เซอร์ไม่ได้ โปรดส่งออกก่อนออกจากหน้านี้",
+            )}
+          </p>
+        )}
+        {page === 0 ? (
+          <div className="dashboard">
+            <Scene
+              data={data}
+              onDevice={open}
+              restart={() => {
+                state("ready");
+                load(fresh(p));
+              }}
+            />
+            <Parameters
+              {...context}
+              reset={() => {
+                set(defaults);
+                load(example());
+                state("ready");
+              }}
+            />
+            <KineticPlot data={data} expand={() => open("mm")} />
+            <KineticPlot data={data} inverse expand={() => open("lb")} />
+            <Instrument
+              data={data}
+              configure={() => open("uv")}
+              record={record}
+            />
+          </div>
+        ) : page === 1 ? (
+          <div className="analysis">
+            <KineticPlot data={data} />
+            <KineticPlot data={data} inverse />
+            <Standard p={p} seconds={sample.seconds} />
+            <Statistics rows={rows} protocol={protocol} />
+          </div>
+        ) : (
+          <Notebook rows={rows} protocol={protocol} clear={() => save([])} />
+        )}
+      </main>
+      {modal && (
+        <Modal title={dialogs[modal]} close={() => open(null)}>
+          {modal === "rack" && (
+            <Protocol
+              {...{ p, plan, setPlan }}
+              run={() => {
+                save((prev) => [...prev, ...runProtocol(p, plan)]);
+                open(null);
+                navigate(2);
+              }}
+            />
+          )}
+          {modal === "uv" && <Optics {...context} data={data} />}
+          {modal === "bath" && (
+            <>
+              <Bath {...context} />
+              <p>
+                {t("Active enzyme", "เอนไซม์ที่ยังทำงาน")} ·{" "}
+                {(sample.active * 100).toFixed(3)}%
+              </p>
+              <p>
+                {t(
+                  "Heat damage persists after cooling. Start a fresh sample with the reset button beside the timer.",
+                  "การลดอุณหภูมิไม่คืนสภาพเอนไซม์ เริ่มตัวอย่างใหม่ด้วยปุ่มข้างนาฬิกา",
+                )}
+              </p>
+            </>
+          )}
+          {modal === "cell" && (
+            <>
+              <p>
+                {t("Remaining substrate", "ซับสเตรตคงเหลือ")} · {format(data.s)}{" "}
+                mM
+              </p>
+              <p>
+                {t("Product", "ผลิตภัณฑ์")} · {format(data.product)} mM
+              </p>
+              <p>{t("Path length", "ระยะทางแสง")} · 1 cm</p>
+              <button className="primary" onClick={() => open("uv")}>
+                {dialogs.uv}
+              </button>
+            </>
+          )}
+          {(modal === "mm" || modal === "lb") && (
+            <KineticPlot data={data} inverse={modal === "lb"} />
+          )}
+          {modal === "help" && (
+            <>
+              <h3>{t("Start a reaction", "เริ่มปฏิกิริยา")}</h3>
+              <p>
+                {t(
+                  "The lab opens with a 30-second example. Run Experiment starts a fresh assay. Pause to inspect a reading. Changing composition or inhibitor prepares a fresh sample. Temperature and pH apply to the next time step.",
+                  "เริ่มต้นด้วยตัวอย่างที่บ่มมาแล้ว 30 วินาที กดเริ่มทดลองเพื่อเริ่มใหม่ หยุดชั่วคราวเพื่ออ่านค่า การเปลี่ยนองค์ประกอบหรือตัวยับยั้งจะเตรียมตัวอย่างใหม่ อุณหภูมิและ pH มีผลในช่วงเวลาถัดไป",
+                )}
+              </p>
+              <Formula tex="v = V_{max}[S] / (K_m+[S])" />
+              <p>
+                {t(
+                  "Tap the tube rack for a dilution series, the bath for thermal activity, or the UV–Vis to set wavelength and blank correction. Record Data saves the displayed measurement.",
+                  "แตะชั้นหลอดเพื่อเจือจาง อ่างน้ำเพื่อดูกิจกรรมเอนไซม์ หรือเครื่อง UV–Vis เพื่อตั้งความยาวคลื่นและหักค่าแบลงก์ กดบันทึกข้อมูลเพื่อเก็บค่าที่แสดง",
+                )}
+              </p>
+              <h3>{t("Model assumptions", "สมมติฐานของแบบจำลอง")}</h3>
+              <p>
+                {t(
+                  "Generic teaching model at 37 °C and pH 7. Particle motion illustrates collisions. Numerical results come from integrated kinetics. Heat denaturation is irreversible.",
+                  "แบบจำลองเพื่อการศึกษาที่ 37 °C และ pH 7 อนุภาคใช้แสดงการชน ค่าตัวเลขมาจากสมการจลนศาสตร์ที่อินทิเกรตตามเวลา การเสียสภาพจากความร้อนย้อนกลับไม่ได้",
+                )}
+              </p>
+              <p>Kₘ = 2 mM · Kᵢ = 1 mM · kcat = 2 s⁻¹ · pKₐ = 6, 8</p>
+            </>
+          )}
+        </Modal>
+      )}
+      {toast !== 0 && (
+        <button
+          className="toast"
+          onClick={() => {
+            notify(0);
+            navigate(2);
+          }}
+        >
+          <Check />
+          {t("Recorded in notebook", "เพิ่มลงสมุดบันทึกแล้ว")} ({rows.length})
+        </button>
+      )}
+    </Language.Provider>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
