@@ -70,7 +70,7 @@ function Plot({
       >
         <ComposedChart
           data={points}
-          margin={{ left: 3, top: 10, right: 21, bottom: 2 }}
+          margin={{ left: 3, top: 10, right: 21, bottom: 6 }}
         >
           <defs>
             <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
@@ -85,7 +85,7 @@ function Plot({
             dataKey="x"
             domain={[0, max]}
             ticks={Array.from({ length: 6 }, (_, i) => (max * i) / 5)}
-            height={45}
+            height={52}
             label={{ ...label, value: xlabel, position: "insideBottom" }}
           />
           <YAxis
@@ -191,7 +191,9 @@ export function KineticPlot({
 }) {
   const t = useText(),
     k = kinetics(d, d.active);
-  const title = inverse ? "Lineweaver–Burk" : "Michaelis–Menten";
+  const title = inverse
+    ? t("Lineweaver–Burk", "ไลน์วีเวอร์–เบิร์ก")
+    : t("Michaelis–Menten", "ไมเคลิส–เมนเทน");
   const color = inverse ? "#8851f4" : "#2764fb";
   const max = inverse ? 2 : 10;
   const valid = !inverse || k.vmax > 1e-12;
@@ -262,13 +264,15 @@ export function KineticPlot({
 export function Standard({ p, seconds }: { p: Settings; seconds: number }) {
   const t = useText();
   const { wavelength, subtract, noise, drift, background } = p;
+  const starch = p.assay === "iodine",
+    max = starch ? 10 : 0.1;
   const points = useMemo(
     () =>
       Array.from({ length: 6 }, (_, i) => ({
-        x: i / 50,
-        y: measure(p, i / 50, seconds).od,
+        x: (i * max) / 5,
+        y: measure(p, (i * max) / 5, seconds).od,
       })),
-    [wavelength, subtract, noise, drift, background, seconds],
+    [p.assay, wavelength, subtract, noise, drift, background, seconds],
   );
   const fit = regression(points)!;
   return (
@@ -278,11 +282,15 @@ export function Standard({ p, seconds }: { p: Settings; seconds: number }) {
         {t("Standard Curve", "กราฟมาตรฐาน")} · {wavelength} nm
       </h2>
       <Plot
-        points={[0, 0.1].map((x) => ({ x, y: x * fit.slope + fit.intercept }))}
+        points={[0, max].map((x) => ({ x, y: x * fit.slope + fit.intercept }))}
         markers={points}
-        max={0.1}
+        max={max}
         color="#07998f"
-        xlabel={t("Product (mM)", "ผลิตภัณฑ์ (mM)")}
+        xlabel={
+          starch
+            ? t("Starch (mM)", "แป้ง (mM)")
+            : t("Product (mM)", "ผลิตภัณฑ์ (mM)")
+        }
         ylabel="A (AU)"
       />
       <Formula
@@ -297,8 +305,10 @@ export function Standard({ p, seconds }: { p: Settings; seconds: number }) {
         }
       />
       <p>
-        {t("Six product standards", "สารมาตรฐาน 6 ระดับ")} ·{" "}
-        {t("Path length", "ระยะทางแสง")} 1 cm
+        {starch
+          ? t("Six starch standards", "แป้งมาตรฐาน 6 ระดับ")
+          : t("Six product standards", "สารมาตรฐาน 6 ระดับ")}{" "}
+        · {t("Path length", "ระยะทางแสง")} 1 cm
       </p>
     </section>
   );

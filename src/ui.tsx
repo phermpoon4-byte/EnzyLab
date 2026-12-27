@@ -2,7 +2,7 @@ import {
   createContext,
   useContext,
   useRef,
-  useEffect,
+  useLayoutEffect,
   type ReactNode,
   type CSSProperties,
 } from "react";
@@ -32,7 +32,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useText();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     return () => el.close();

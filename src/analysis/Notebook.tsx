@@ -1,3 +1,4 @@
+import { useInhibition, useAssayName } from "../Assays";
 import { useState } from "react";
 import {
   Download,
@@ -161,7 +162,8 @@ export function Statistics({
           >
             {batches.map((v, i) => (
               <option key={v} value={v}>
-                #{batches.length - i} · {new Date(v).toLocaleString()}
+                #{batches.length - i} ·{" "}
+                {new Date(v).toLocaleString(t("en-US", "th-TH"))}
               </option>
             ))}
           </Select>
@@ -176,7 +178,7 @@ export function Statistics({
         <p>
           {t(
             "Run a protocol to compare group means and perform one-way ANOVA.",
-            "เริ่มชุดทดลองเพื่อเปรียบเทียบค่าเฉลี่ยและคำนวณ One-way ANOVA",
+            "เริ่มชุดทดลองเพื่อเปรียบเทียบค่าเฉลี่ยและวิเคราะห์ความแปรปรวนทางเดียว",
           )}
         </p>
       ) : (
@@ -203,7 +205,7 @@ export function Statistics({
               </tbody>
             </table>
           </div>
-          <h3>One-way ANOVA</h3>
+          <h3>{t("One-way ANOVA", "การวิเคราะห์ความแปรปรวนทางเดียว (ANOVA)")}</h3>
           <p>
             {stats
               ? "F(" +
@@ -241,6 +243,8 @@ export function Notebook({
 }) {
   const t = useText(),
     name = useTreatment();
+  const inhibition = useInhibition(),
+    assayName = useAssayName();
   const [confirm, ask] = useState(false);
   return (
     <div className="stack">
@@ -257,7 +261,7 @@ export function Notebook({
               onClick={() => download(rows, "csv")}
             >
               <Download />
-              Export CSV
+              {t("Export CSV", "ส่งออก CSV")}
             </button>
             <button
               className="secondary"
@@ -265,7 +269,7 @@ export function Notebook({
               onClick={() => download(rows, "json")}
             >
               <Download />
-              JSON
+              {t("Export JSON", "ส่งออก JSON")}
             </button>
             <button
               className="icon"
@@ -285,6 +289,9 @@ export function Notebook({
                   {[
                     "#",
                     t("Sample", "ตัวอย่าง"),
+                    t("Assay", "วิธีวิเคราะห์"),
+                    "GA₃ mg/L",
+                    t("β inactivated", "ยับยั้งบีตา"),
                     "[S]₀ mM",
                     "[E] µM",
                     "°C",
@@ -292,8 +299,8 @@ export function Notebook({
                     "t (s)",
                     "λ (nm)",
                     "A (AU)",
-                    "Raw",
-                    "Blank",
+                    t("Raw", "ค่าดิบ"),
+                    t("Blank", "แบลงก์"),
                     "v (µM/s)",
                     "ΔP/Δt (µM/s)",
                     t("Inhibition", "การยับยั้ง"),
@@ -311,6 +318,13 @@ export function Notebook({
                     {[
                       rows.length - i,
                       name(r.treatment),
+                      assayName(r.assay),
+                      r.assay === "classic" ? "—" : r.ga3,
+                      r.assay === "classic"
+                        ? "—"
+                        : r.inactivateBeta
+                          ? t("Yes", "ใช่")
+                          : t("No", "ไม่"),
                       format(r.substrate),
                       r.enzyme,
                       r.temp,
@@ -322,10 +336,10 @@ export function Notebook({
                       r.blank.toFixed(5),
                       format(r.rate),
                       r.averageRate === null ? "—" : format(r.averageRate),
-                      r.mode,
+                      inhibition(r.mode),
                       r.inhibitor,
                       r.replicate,
-                      new Date(r.batch).toLocaleString(),
+                      new Date(r.batch).toLocaleString(t("en-US", "th-TH")),
                     ].map((v, j) => (
                       <td key={j}>{v}</td>
                     ))}

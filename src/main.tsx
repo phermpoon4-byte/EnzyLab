@@ -12,13 +12,15 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/noto-sans-thai";
+import { AssayControls } from "./Assays";
+import { Growth } from "./analysis/Growth";
+import { Spray, initialSpray } from "./analysis/Spray";
+import "./fonts.css";
 import "katex/dist/katex.min.css";
 import "./styles.css";
 import {
   advance,
-  defaults,
+  preset,
   fresh,
   snapshot,
   type Settings,
@@ -32,7 +34,8 @@ import { Scene } from "./scene3d/Scene";
 import type { Device } from "./scene3d/World";
 
 type Overlay = Device | "help" | "mm" | "lb" | null;
-const example = () => advance(defaults, fresh(defaults), 30);
+const initial = preset("iodine");
+const example = (p = initial) => advance(p, fresh(p), 30);
 function saved<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
@@ -45,10 +48,27 @@ function App() {
   const t = (en: string, th: string) => (thai ? th : en);
   const [page, navigate] = useState(0);
   const [modal, open] = useState<Overlay>(null);
-  const [p, set] = useState(defaults);
+  const [p, set] = useState(initial);
   const [sample, load] = useState(example);
   const [status, state] = useState<"ready" | "running" | "paused">("ready");
-  const [rows, save] = useState<Row[]>(() => saved("enzylab.rows.1", []));
+  const [rows, save] = useState<Row[]>(() =>
+    saved<Row[]>("enzylab.rows.1", []).map((row) =>
+      row.assay
+        ? row
+        : {
+            ...row,
+            assay: "classic",
+            ga3: 0,
+            inactivateBeta: false,
+            calcium: 0,
+            alphaRate: row.rate,
+            betaRate: 0,
+            analyte: row.product,
+          },
+    ),
+  );
+  const [cast, showCast] = useState(false);
+  const [spray, setSpray] = useState(initialSpray);
   const [plan, setPlan] = useState<Plan>({
     groups: [
       "Serial dilution",
@@ -107,7 +127,13 @@ function App() {
     if (running) tick();
     const next = { ...p, ...part };
     set(next);
-    if (["substrate", "enzyme", "mode", "inhibitor"].some((k) => k in part)) {
+    if ("assay" in part || "ga3" in part || "inactivateBeta" in part) {
+      // Compare pretreatments at the same elapsed endpoint, using fresh extracts.
+      load((s) => advance(next, fresh(next), "assay" in part ? 30 : s.seconds));
+      state("ready");
+    } else if (
+      ["substrate", "enzyme", "mode", "inhibitor"].some((k) => k in part)
+    ) {
       load(fresh(next));
       state("ready");
     }
@@ -132,13 +158,16 @@ function App() {
   const dialogs = {
     help: t("Lab guide", "คู่มือห้องแล็บ"),
     uv: t("Spectrophotometer", "เครื่องวัดการดูดกลืนแสง"),
-    rack: t("Pipette Protocol", "จัดชุดทดลองด้วยปิเปต"),
+    rack: t("Experiment protocol", "การจัดชุดทดลอง"),
     bath: t("Water Bath", "อ่างน้ำควบคุมอุณหภูมิ"),
     cell: t("Cuvette", "คิวเวตต์"),
     mm: t("Rate model", "แบบจำลองอัตรา"),
     lb: t("Double reciprocal plot", "กราฟส่วนกลับคู่"),
   };
-  const protocol = () => open("rack");
+  const protocol = () => {
+    showCast(false);
+    open("rack");
+  };
   const context = { p, update };
   return (
     <Language.Provider value={thai}>
@@ -175,11 +204,11 @@ function App() {
               {thai ? "TH" : "EN"}
               <ChevronDown size={14} />
               <select
-                aria-label="Language"
+                aria-label={t("Language", "ภาษา")}
                 value={thai ? "th" : "en"}
                 onChange={(e) => setThai(e.target.value === "th")}
               >
-                <option value="en">English</option>
+                <option value="en">{t("English", "ภาษาอังกฤษ")}</option>
                 <option value="th">ภาษาไทย</option>
               </select>
             </div>
@@ -242,6 +271,7 @@ function App() {
             )}
           </p>
         )}
+        {page === 0 && <AssayControls {...context} />}
         {page === 0 ? (
           <div className="dashboard">
             <Scene
@@ -255,8 +285,9 @@ function App() {
             <Parameters
               {...context}
               reset={() => {
-                set(defaults);
-                load(example());
+                const reset = preset(p.assay);
+                set(reset);
+                load(example(reset));
                 state("ready");
               }}
             />
@@ -273,6 +304,7 @@ function App() {
             <KineticPlot data={data} />
             <KineticPlot data={data} inverse />
             <Standard p={p} seconds={sample.seconds} />
+            <Growth initial={p.ga3} />
             <Statistics rows={rows} protocol={protocol} />
           </div>
         ) : (
@@ -282,14 +314,28 @@ function App() {
       {modal && (
         <Modal title={dialogs[modal]} close={() => open(null)}>
           {modal === "rack" && (
-            <Protocol
-              {...{ p, plan, setPlan }}
-              run={() => {
-                save((prev) => [...prev, ...runProtocol(p, plan)]);
-                open(null);
-                navigate(2);
-              }}
-            />
+            <>
+              <div className="protocol-switch">
+                <button aria-pressed={!cast} onClick={() => showCast(false)}>
+                  {t("Serial dilution", "เจือจางต่อเนื่อง")}
+                </button>
+                <button aria-pressed={cast} onClick={() => showCast(true)}>
+                  {t("GA₃ casting spray", "คำนวณสเปรย์ GA₃")}
+                </button>
+              </div>
+              {cast ? (
+                <Spray values={spray} setValues={setSpray} />
+              ) : (
+                <Protocol
+                  {...{ p, plan, setPlan }}
+                  run={() => {
+                    save((prev) => [...prev, ...runProtocol(p, plan)]);
+                    open(null);
+                    navigate(2);
+                  }}
+                />
+              )}{" "}
+            </>
           )}
           {modal === "uv" && <Optics {...context} data={data} />}
           {modal === "bath" && (
@@ -344,11 +390,20 @@ function App() {
               <h3>{t("Model assumptions", "สมมติฐานของแบบจำลอง")}</h3>
               <p>
                 {t(
-                  "Generic teaching model at 37 °C and pH 7. Particle motion illustrates collisions. Numerical results come from integrated kinetics. Heat denaturation is irreversible.",
-                  "แบบจำลองเพื่อการศึกษาที่ 37 °C และ pH 7 อนุภาคใช้แสดงการชน ค่าตัวเลขมาจากสมการจลนศาสตร์ที่อินทิเกรตตามเวลา การเสียสภาพจากความร้อนย้อนกลับไม่ได้",
+                  "Teaching model at 37 °C. Cereal assays use pH 5.3 and starch equivalents. The classic assay uses pH 7. Particle motion illustrates collisions. Numerical results come from integrated kinetics. Heat denaturation is irreversible.",
+                  "แบบจำลองที่ 37 °C วิธีธัญพืชใช้แป้งสมมูลที่ pH 5.3 วิธีทั่วไปใช้ pH 7 อนุภาคใช้แสดงการชน ค่าตัวเลขมาจากสมการจลนศาสตร์ที่อินทิเกรตตามเวลา การเสียสภาพจากความร้อนย้อนกลับไม่ได้",
                 )}
               </p>
-              <p>Kₘ = 2 mM · Kᵢ = 1 mM · kcat = 2 s⁻¹ · pKₐ = 6, 8</p>
+              <p>
+                {t(
+                  "GA₃ dose and β-amylase pretreatment changes recalculate a fresh sample at the displayed time. Inactivation is idealized. Compare with the zero-dose group to estimate the induced increment.",
+                  "เมื่อเปลี่ยนปริมาณ GA₃ หรือการยับยั้งบีตาอะไมเลส จะคำนวณตัวอย่างใหม่ที่เวลาบ่มเดิม โดยสมมติว่ายับยั้งได้สมบูรณ์ เปรียบเทียบกับกลุ่มไม่เติม GA₃ เพื่อหากิจกรรมที่เพิ่มขึ้น",
+                )}
+              </p>
+              <p>
+                Kₘ = 2 mM · Kᵢ = 1 mM · kcat = 2 s⁻¹ · pKₐ ={" "}
+                {p.assay === "classic" ? "6, 8" : "4.3, 6.3"}
+              </p>
             </>
           )}
         </Modal>

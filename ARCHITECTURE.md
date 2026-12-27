@@ -1,8 +1,19 @@
 # EnzyLab | virtual enzyme laboratory
 
-This is an educational generic chromogenic assay. Constants are illustrative, not a calibration for a specific protein. No network or patient data is needed.
+This educational model covers GA₃-induced cereal amylase and a classic chromogenic assay. Constants are illustrative, not a calibration for a specific protein. No network or patient data is needed.
 
-## Model and units
+## GA₃ malting and assay presets
+
+The UI starts in the 580 nm starch–iodine preset, with 10 mg/L GA₃, pH 5.3, 20 mM CaCl₂ and β-amylase pretreatment enabled. DNS uses 540 nm and pH 5.3. The general assay retains the reference constants below. Changing preset loads a 30 s reference sample. Changing GA₃ or pretreatment recomputes a fresh extract at the same elapsed time. Wavelength adjustments alone do not change chemistry. Previous notebook entries are read as classic assays.
+
+* Cereal substrate is expressed as hydrolysable starch equivalents in mM. Enzyme concentration denotes the basal extract scale before induction. Both pKa values shift by −1.7 to center the ionization curve at pH 5.3. For spray concentration G (mg/L), α-amylase Vapp is multiplied by 1 + 2G/(10+G). This illustrative saturating response matches the supplied twofold Riceberry reference at 10 mg/L. Basal α remains at G = 0. Use the matched T0 response to estimate the induced increment.
+* Untreated cereal extract adds a GA₃-independent β flux with Vβ = 0.5 E a b f µM/s, sharing apparent Km and thermal decay with α for the integrated model. Add the two V values before integration. The coefficient is illustrative. The 70 °C, 15 min CaCl₂ pretreatment is idealized complete β suppression and complete α retention, distinct from changing the assay bath. Calcium is assay metadata, not a fitted activation term. Enzyme-free controls contain neither enzyme.
+* The iodine analyte is **remaining starch** S, with peak extinction 0.2 mM⁻¹ cm⁻¹. DNS measures **reducing sugar equivalents** P with peak extinction 6 mM⁻¹ cm⁻¹. Each Gaussian band is centered on the selected assay peak with width 42 nm. Iodine average rate is 1000(S₀ − A/(εl))/t. DNS uses the classic product formula. The standards use six points from 0 to 10 mM starch or 0 to 0.1 mM product. Extinctions, spectral shape and stoichiometry are illustrative, not a substitute for a measured calibration.
+* Casting spray uses 0.05 mL/g per replicate. For mass M g and N replicates, final volume V = 0.05 MN mL per dose group. A dose D mg/kg requires G = 20D mg/L or 1000G/346.38 µM. Stock A contains 1 mg active GA₃/mL and 2% v/v pure ethanol. For A mL, use 100A/purity% mg of powder and 0.02A/0.95 mL of 95% ethanol, then dilute to A. Stock B is A diluted tenfold with DI water, containing 0.2% ethanol. Use Bᵢ = VG/100 mL and supplement with 1000(0.0008V − 0.002Bᵢ)/0.95 µL of 95% ethanol. Top up to V with DI water. The displayed water volumes assume additive volumes. Use calibrated final-volume marks in practice. Stocks scale in 100 mL batches to cover the total requirement.
+* Project reference values for aqueous decay at 30 °C are k = 0.016 and 0.032 h⁻¹ for pH 5 and 7. The remaining fraction is exp(−kt), with half-life ln(2)/k. The crop comparisons and stability data are user-supplied project references.
+* Seedling length L in mm follows dL/dt = rL(1 − L/K). The analytic solution L = K/[1 + (K/L₀ − 1)exp(−rt)] is evaluated every two hours to 120 h. K = 80 mm and r = 0.045 + 0.035G/(10+G) h⁻¹ are illustrative. The mean summarizes 120 simulated units per scenario with rate multipliers evenly spaced from 0.9 to 1.1 and 5 seeds per unit with initial lengths 0.8–1.2 mm in 0.1 mm steps. The untreated comparison uses the same units. These are deterministic predictions, independent of notebook ANOVA.
+
+## Classic model and shared units
 
 State is in mM for S (initial 5), P and inhibitor I, µM for enzyme E (initial 1), seconds for elapsed time, °C for the bath (initial 37) and dimensionless pH (initial 7). T = °C + 273.15 K, Tr = 310.15 K. Km = 2 mM, Ki = 1 mM, kcat = 2 s⁻¹. Initial I = 0, no inhibition. R = 8.314 J mol⁻¹ K⁻¹.
 * Relative turnover a = exp[(42000/R)(1/Tr − 1/T)]. Ionization b = (1 + 2×10^((pKa1−pKa2)/2))/(1 + 10^(pKa1−pH) + 10^(pH−pKa2)), pKa1 = 6, pKa2 = 8. Thus b peaks at 1.

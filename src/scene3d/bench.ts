@@ -1,4 +1,4 @@
-import { absorbance } from "../science/model";
+import { absorbance, assays, type snapshot } from "../science/model";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 type Parent = T.Object3D;
@@ -413,10 +413,15 @@ export function makeBench() {
       box(cell, edge, 0.024, 0.022, 0.49, s * 0.242, 1.399, 0);
     }
   }
-  function update(temp: number, nm: number, od: number, product: number) {
+  function update(d: ReturnType<typeof snapshot>, thai: boolean) {
+    const { temp, wavelength: nm, od, analyte, assay } = d;
+    const { peak, extinction } = assays[assay];
     liquid.color
-      .set("#0bd3fc")
-      .lerp(new T.Color("#4012c7"), 1 - Math.exp(-10 * product));
+      .set(assay === "dns" ? "#ffda76" : "#0bd3fc")
+      .lerp(
+        new T.Color(assay === "dns" ? "#b53008" : "#4012c7"),
+        1 - Math.exp(-extinction * analyte),
+      );
     thermometer((c) => {
       c.fillStyle = "#071b32";
       c.fillRect(0, 0, 640, 240);
@@ -432,8 +437,8 @@ export function makeBench() {
       c.fillStyle = "#1257b6";
       c.fillRect(0, 0, 640, 101);
       c.fillStyle = "white";
-      c.font = "bold 49px Arial";
-      c.fillText("ABSORBANCE", 33, 70);
+      c.font = thai ? "700 48px Sarabun" : "bold 49px Arial";
+      c.fillText(thai ? "การดูดกลืนแสง" : "ABSORBANCE", 33, 70);
       c.fillStyle = "#7bfef6";
       c.font = "bold 136px monospace";
       c.fillText(od.toFixed(3), 30, 269, 590);
@@ -459,8 +464,9 @@ export function makeBench() {
         c.lineTo(
           34 + i,
           610 -
-            (190 * absorbance(product, 300 + (250 * i) / 560)) /
-              Math.max(0.5, absorbance(product, 405)),
+            (190 *
+              absorbance(analyte, peak - 125 + (250 * i) / 560, 1, assay)) /
+              Math.max(0.5, absorbance(analyte, peak, 1, assay)),
         );
       c.stroke();
     });

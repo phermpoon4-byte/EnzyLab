@@ -1,3 +1,4 @@
+import { induction } from "../science/malting";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -8,6 +9,7 @@ import { kinetics, type snapshot } from "../science/model";
 type Reading = ReturnType<typeof snapshot>;
 export type Device = "bath" | "uv" | "rack" | "cell";
 interface Props {
+  thai: boolean;
   data: Reading;
   molecules: boolean;
   reset: number;
@@ -15,7 +17,11 @@ interface Props {
   onReady: () => void;
   onFail: () => void;
 }
-function Bench({ data, onDevice }: Pick<Props, "data" | "onDevice">) {
+function Bench({
+  data,
+  onDevice,
+  thai,
+}: Pick<Props, "data" | "onDevice" | "thai">) {
   const bench = useMemo(makeBench, []);
   const { scene, invalidate } = useThree();
   useLayoutEffect(() => {
@@ -35,9 +41,20 @@ function Bench({ data, onDevice }: Pick<Props, "data" | "onDevice">) {
     };
   }, [scene, bench]);
   useLayoutEffect(() => {
-    bench.update(data.temp, data.wavelength, data.od, data.product);
-    invalidate();
-  }, [data, invalidate, bench]);
+    let current = true;
+    function refresh() {
+      if (current) {
+        bench.update(data, thai);
+        invalidate();
+      }
+    }
+    refresh();
+    if (thai && !document.fonts.check("700 48px Sarabun", "ก"))
+      void document.fonts.load("700 48px Sarabun", "ก").then(refresh);
+    return () => {
+      current = false;
+    };
+  }, [data, thai, invalidate, bench]);
   return (
     <primitive
       object={bench.root}
@@ -71,7 +88,11 @@ function Molecules({ data: d }: { data: Reading }) {
   useFrame((_, dt) => {
     const mesh = geometry.current!;
     const k = kinetics(d, d.active);
-    const enzymes = Math.round(d.enzyme * 6),
+    const enzymes = Math.round(
+        d.enzyme *
+          6 *
+          Math.min(2.6, d.assay === "classic" ? 1 : induction(d.ga3)),
+      ),
       substrates = Math.round(d.s * 10);
     const n =
       enzymes +
@@ -203,7 +224,7 @@ export default function World(props: Props) {
   return (
     <Canvas
       frameloop={props.molecules ? "always" : "demand"}
-      dpr={[1, 1.8]}
+      dpr={[1, window.innerWidth < 760 ? 1.25 : 1.8]}
       gl={{ antialias: true, alpha: true, toneMapping: T.NoToneMapping }}
       camera={{ near: 0.1, far: 100 }}
     >
@@ -220,7 +241,7 @@ export default function World(props: Props) {
       {props.molecules ? (
         <Molecules data={props.data} />
       ) : (
-        <Bench data={props.data} onDevice={props.onDevice} />
+        <Bench thai={props.thai} data={props.data} onDevice={props.onDevice} />
       )}
     </Canvas>
   );

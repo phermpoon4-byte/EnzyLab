@@ -1,3 +1,10 @@
+import { induction } from "./malting";
+export const assays = {
+  iodine: { peak: 580, extinction: 0.2, ph: 5.3, calcium: 20 },
+  dns: { peak: 540, extinction: 6, ph: 5.3, calcium: 0 },
+  classic: { peak: 405, extinction: 10, ph: 7, calcium: 0 },
+} as const;
+export type Assay = keyof typeof assays;
 export const modes = [
   "None",
   "Competitive",
@@ -5,6 +12,9 @@ export const modes = [
   "Uncompetitive",
 ] as const;
 export interface Settings {
+  assay: Assay;
+  ga3: number;
+  inactivateBeta: boolean;
   substrate: number;
   enzyme: number;
   temp: number;
@@ -18,6 +28,9 @@ export interface Settings {
   subtract: boolean;
 }
 export const defaults: Settings = {
+  assay: "classic",
+  ga3: 0,
+  inactivateBeta: false,
   substrate: 5,
   enzyme: 1,
   temp: 37,
@@ -30,6 +43,17 @@ export const defaults: Settings = {
   drift: false,
   subtract: true,
 };
+export function preset(assay: Assay): Settings {
+  const a = assays[assay];
+  return {
+    ...defaults,
+    assay,
+    ph: a.ph,
+    wavelength: a.peak,
+    ga3: assay === "classic" ? 0 : 10,
+    inactivateBeta: assay !== "classic",
+  };
+}
 export const KM = 2,
   KI = 1,
   KCAT = 2,
@@ -40,9 +64,10 @@ export const KM = 2,
 export function kinetics(p: Settings, active = 1) {
   const temp = p.temp + 273.15;
   const thermal = Math.exp((42000 / R) * (1 / REF - 1 / temp));
+  const shift = assays[p.assay].ph - 7;
   const ion =
     (1 + 2 * 10 ** ((PKA1 - PKA2) / 2)) /
-    (1 + 10 ** (PKA1 - p.ph) + 10 ** (p.ph - PKA2));
+    (1 + 10 ** (PKA1 + shift - p.ph) + 10 ** (p.ph - PKA2 - shift));
   const loss = 0.01 * Math.exp((220000 / R) * (1 / 333.15 - 1 / temp));
   const q = 1 + p.inhibitor / KI;
   const alpha =
@@ -50,10 +75,17 @@ export function kinetics(p: Settings, active = 1) {
   const prime =
     p.mode === "Uncompetitive" || p.mode === "Non-competitive" ? q : 1;
   const km = (KM * alpha) / prime;
-  const vmax = (KCAT * p.enzyme * thermal * ion * active) / prime;
+  const cereal = p.assay !== "classic";
+  const extract = p.enzyme * thermal * ion * active;
+  const alphaVmax = (KCAT * extract * (cereal ? induction(p.ga3) : 1)) / prime;
+  // Lumped parallel fluxes share the same apparent Km and thermal loss.
+  const betaVmax = cereal && !p.inactivateBeta ? 0.5 * extract : 0;
+  const vmax = alphaVmax + betaVmax;
   return {
     km,
     vmax,
+    alphaVmax,
+    betaVmax,
     loss,
     ion,
     thermal,
@@ -84,40 +116,53 @@ export function advance(p: Settings, sample: Sample, dt: number): Sample {
     active: active * Math.exp(-loss * dt),
   };
 }
-export const epsilon = (nm: number) =>
-  10 * Math.exp(-0.5 * ((nm - 405) / 42) ** 2);
-export const absorbance = (concentration: number, nm: number, length = 1) =>
-  epsilon(nm) * length * concentration;
+export function epsilon(nm: number, assay: Assay = "classic") {
+  const a = assays[assay];
+  return a.extinction * Math.exp(-0.5 * ((nm - a.peak) / 42) ** 2);
+}
+export const absorbance = (
+  concentration: number,
+  nm: number,
+  length = 1,
+  assay: Assay = "classic",
+) => epsilon(nm, assay) * length * concentration;
 function gaussian() {
   return (
     Math.sqrt(-2 * Math.log(1 - Math.random())) *
     Math.cos(2 * Math.PI * Math.random())
   );
 }
-export function measure(p: Settings, product: number, seconds: number) {
+export function measure(p: Settings, analyte: number, seconds: number) {
   const offset = p.background + (p.drift ? 0.0002 * seconds : 0);
   const error = () => (p.noise ? 0.004 * gaussian() : 0);
   const blank = offset + error();
-  const raw = absorbance(product, p.wavelength) + offset + error();
+  const raw = absorbance(analyte, p.wavelength, 1, p.assay) + offset + error();
   const od = raw - (p.subtract ? blank : 0);
+  const concentration = od / epsilon(p.wavelength, p.assay);
+  const converted =
+    p.assay === "iodine" ? p.substrate - concentration : concentration;
   return {
     raw,
     blank,
     od,
-    averageRate:
-      seconds > 0 ? (od * 1000) / (epsilon(p.wavelength) * seconds) : null,
+    averageRate: seconds > 0 ? (converted * 1000) / seconds : null,
   };
 }
 export function snapshot(p: Settings, sample: Sample) {
   const product = p.substrate - sample.s;
-  const { km, vmax, rate } = kinetics(p, sample.active);
+  const analyte = p.assay === "iodine" ? sample.s : product;
+  const { km, vmax, rate, alphaVmax, betaVmax } = kinetics(p, sample.active);
   return {
     ...p,
     ...sample,
     product,
+    analyte,
+    calcium: assays[p.assay].calcium,
+    alphaRate: (alphaVmax * sample.s) / (km + sample.s),
+    betaRate: (betaVmax * sample.s) / (km + sample.s),
     km,
     vmax,
     rate: rate(sample.s),
-    ...measure(p, product, sample.seconds),
+    ...measure(p, analyte, sample.seconds),
   };
 }

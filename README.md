@@ -2,6 +2,30 @@
 
 Interactive 3D Virtual Biochemistry & Enzyme Kinetics Lab
 
+## GA₃, cereal α-amylase and malting
+
+The default assay is starch–iodine at 580 nm and pH 5.3 with 20 mM CaCl₂.
+Blue starch–iodine absorbance falls as starch is hydrolyzed. Switch to DNS
+at 540 nm to measure increasing reducing sugars or select General Enzyme
+Assay at 405 nm to reproduce the original kinetics lab.
+
+The GA₃ dose menu sets spray concentration during malting. The water bath
+controls assay temperature. The β-amylase switch models a separate
+pretreatment. It assumes perfect removal of β activity, not a guarantee of
+experimental specificity. Compare against the matched T0 control for
+the increment above basal α-amylase.
+
+Open **Protocol → GA₃ casting spray** to size stocks and five spray batches.
+The spray replicates apply to grain batches and are independent of the
+pipette protocol's technical replicates. The GA₃ growth card in Data Analysis
+uses simulated seedling lengths, independent of the notebook observations.
+
+## โครงงานมอลต์ธัญพืช
+
+เลือกวิธีแป้ง–ไอโอดีนที่ 580 nm เพื่อวัดแป้งคงเหลือ หรือวิธี DNS ที่ 540 nm เพื่อวัดน้ำตาลรีดิวซ์ เมื่อปิดการยับยั้งบีตาอะไมเลส สัญญาณจะรวมผลจากเอนไซม์ทั้งสองชนิด เปรียบเทียบกับกลุ่ม T0 ที่มีเอทานอลเท่ากันเพื่อประเมินผลที่เพิ่มขึ้นจาก GA₃
+
+เลือก **ชุดทดลอง → คำนวณสเปรย์ GA₃** เพื่อกำหนดมวลเมล็ด จำนวนซ้ำ และความบริสุทธิ์ของผง ตัวเลขแสดงปริมาตรรวมสำหรับแต่ละกลุ่ม แยกจากจำนวนซ้ำของหลอดวิเคราะห์ เลือก **วิเคราะห์ข้อมูล → การเติบโตแบบโลจิสติกกับ GA₃** เพื่อดูกราฟจำลอง
+
 ใช้ Node.js 22.12 ขึ้นไป ติดตั้งด้วย `npm ci` แล้วรัน `npm run dev` เปิด URL ที่ Vite แสดง
 เลือกภาษาไทยหรืออังกฤษที่เมนูรูปโลกในแถบด้านบน
 
@@ -18,10 +42,10 @@ Interactive 3D Virtual Biochemistry & Enzyme Kinetics Lab
 
 - `npm run typecheck` checks strict TypeScript.
 - `npm test` runs the numeric and protocol tests.
-- `npm run build` creates static files in `dist/`. Serve them at the site root over HTTP(S). Use `npm run preview` for local inspection.
+- `npm run build` creates static files in `dist/`. Serve them at the site root or a project subpath ending with a slash over HTTP(S). Use `npm run preview` for local inspection.
 - `npm run e2e` tests that build using Playwright and a local preview on port 4173. The runner uses /usr/bin/chromium if available. Otherwise install the Playwright browser with `npx playwright install chromium`.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for equations, units and assumptions. Optical readings follow the ideal Beer–Lambert law without an upper detector saturation cutoff. Parameters describe a hypothetical enzyme and are for teaching only. The molecular animation illustrates encounters qualitatively. All numerical results come from the biochemical model.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for equations, units and assumptions. Optical readings follow the ideal Beer–Lambert law without an upper detector saturation cutoff. The cereal induction, native background, optical coefficients and growth rates are teaching assumptions and require calibration against measurements. The molecular animation illustrates encounters qualitatively. All numerical results come from the biochemical model.
 
 ## GitHub Pages
 

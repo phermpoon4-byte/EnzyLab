@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",
-    "@fontsource-variable/noto-sans-thai": "^6.0.0",
+    "@fontsource/sarabun": "^6.0.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "jstat": "^1.9.6",

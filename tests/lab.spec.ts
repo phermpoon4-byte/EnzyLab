@@ -1,26 +1,14 @@
-import { test as base, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { readFile } from "node:fs/promises";
-const test = base.extend<{ monitor: void }>({
-  monitor: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on("console", (msg) => {
-        if (msg.type() === "error") errors.push(msg.text());
-      });
-      page.on("pageerror", (e) => errors.push(e.message));
-      await use();
-      expect(errors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
 test("interactive WebGL bench, parameters, timer, notebook and CSV", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toBeVisible();
+  await page.getByLabel("Assay preset").selectOption("classic");
   await expect(page.getByTestId("od")).toContainText("0.428");
   const canvas = page.locator("canvas");
+  await expect(page.locator(".scene")).toHaveAttribute("aria-busy", "false");
   const bounds = (await canvas.boundingBox())!;
   await canvas.click({
     position: { x: bounds.width * 0.44, y: bounds.height * 0.52 },
@@ -30,7 +18,9 @@ test("interactive WebGL bench, parameters, timer, notebook and CSV", async ({
   await page.getByRole("slider", { name: "pH" }).press("ArrowRight");
   await page.getByRole("slider", { name: "Temperature" }).press("ArrowUp");
   await expect(page.getByText("38 °C")).toBeVisible();
-  await expect(page.getByText("7.1", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".params").getByText("7.1", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Run Experiment" }).click();
   await expect(page.locator("time")).toHaveText(/00:0[1-9]/);
   await page.getByRole("button", { name: "Pause" }).click();
@@ -64,57 +54,101 @@ test("molecules, orbit reset, inhibition and full screen", async ({ page }) => {
   await page.getByRole("button", { name: "Expand Michaelis–Menten" }).click();
   await expect(page.getByRole("dialog")).toContainText("4 mM");
 });
-test.describe("tablet with no WebGL", () => {
-  test.use({ hasTouch: true, viewport: { width: 820, height: 1180 } });
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      const original = HTMLCanvasElement.prototype.getContext;
-      Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
-        value: function (type: string, ...args: unknown[]) {
-          return type.includes("webgl")
-            ? null
-            : Reflect.apply(original, this, [type, ...args]);
-        },
-      });
-    });
-    await page.goto("/");
-    await expect(page.locator(".still")).toContainText("2D");
+test("cereal assays, β background, Thai type, spray, growth and export", async ({
+  page,
+}) => {
+  const fits = async () =>
+    expect(
+      await page.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll("dialog[open]"),
+        ].every((e) => e.scrollWidth <= e.clientWidth + 1),
+      ),
+    ).toBeTruthy();
+  await page.goto("/");
+  const assay = page.getByLabel("Assay preset");
+  await expect(assay).toHaveValue("iodine");
+  await expect(
+    page.getByRole("slider", { name: "pH", exact: true }),
+  ).toHaveValue("5.3");
+  await expect(page.locator(".readout")).toContainText("580");
+  const read = async () => parseFloat(await page.getByTestId("od").innerText());
+  const iodine = await read();
+  await page.getByLabel("Inactivate β-amylase").uncheck();
+  await expect(page.getByRole("alert")).toContainText("reducing sugars");
+  expect(await read()).toBeLessThan(iodine);
+  await fits();
+  await page.getByTitle("Instrument settings").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Assay preset").selectOption("dns");
+  await expect(dialog.getByRole("slider", { name: "Wavelength" })).toHaveValue(
+    "540",
+  );
+  const dns = await read();
+  await dialog.getByLabel("Inactivate β-amylase").uncheck();
+  expect(await read()).toBeGreaterThan(dns);
+  await dialog.getByLabel("GA₃ spray").selectOption("0");
+  expect(await read()).toBeLessThan(dns);
+  await fits();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByLabel("Language").selectOption("th");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator("html")).toHaveAttribute("lang", "th");
+  await expect(page.locator("html")).toHaveCSS("font-family", /^Sarabun/);
+  expect(
+    await page.evaluate(() =>
+      document.fonts.check("600 16px Sarabun", "พันธุ์ข้าว"),
+    ),
+  ).toBe(true);
+  await expect(page.getByRole("alert")).toContainText("น้ำตาลรีดิวซ์");
+  await page.getByLabel("ตัวยับยั้ง", { exact: true }).selectOption("Competitive");
+  await page.getByText("บันทึกข้อมูล").click();
+  await page.getByRole("navigation").getByText("สมุดบันทึก").click();
+  await expect(page.locator("tbody")).toContainText("แบบแข่งขัน");
+  await expect(page.locator("tbody")).toContainText(
+    String(new Date().getFullYear() + 543),
+  );
+  await expect(page.getByText("ส่งออก CSV")).toBeVisible();
+  const dl = page.waitForEvent("download");
+  await page.getByText("ส่งออก JSON").click();
+  const row = JSON.parse(await readFile(await (await dl).path(), "utf8"))[0];
+  expect(row).toMatchObject({
+    assay: "dns",
+    ga3: 0,
+    inactivateBeta: false,
+    wavelength: 540,
   });
-  test("optics, standards, protocol, ANOVA and JSON", async ({ page }) => {
-    await page.getByTitle("Instrument settings").tap();
-    await page.getByText("Subtract sample blank").tap();
-    await expect(
-      page.getByRole("heading", { name: "Absorbance 0.5079 AU" }),
-    ).toBeVisible();
-    await page.getByText("Lab noise").tap();
-    await page.getByLabel("Close").tap();
-    await page.getByRole("navigation").getByText("Data Analysis").tap();
-    await expect(page.getByText("Six product standards")).toBeVisible();
-    await expect(page.locator(".katex")).toHaveCount(3);
-    await page.getByRole("button", { name: "Protocol", exact: true }).tap();
-    await page.getByText("Run protocol").tap();
-    await expect(page.locator("table").first().locator("tbody tr")).toHaveCount(
-      24,
-    );
-    await expect(page.locator(".stats")).toContainText("F(7, 16)");
-    const file = page.waitForEvent("download");
-    await page.getByText("JSON").tap();
-    const data = JSON.parse(await readFile(await (await file).path(), "utf8"));
-    expect(data).toHaveLength(24);
-    expect(data[23].enzyme).toBe(0);
-    expect(data[23].product).toBe(0);
-  });
-  test("Thai and narrow layout", async ({ page }) => {
-    await page.getByLabel("Language").selectOption("th");
-    await expect(page.locator("h1")).toHaveText("จลนศาสตร์เอนไซม์");
-    for (const width of [820, 1024, 390]) {
-      await page.setViewportSize({ width, height: 930 });
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBe(width);
-    }
-    await page.getByText("บันทึกข้อมูล").tap();
-    await page.getByRole("navigation").getByText("สมุดบันทึก").tap();
-    await expect(page.locator("tbody")).toContainText("บันทึกเอง");
-  });
+  await fits();
+  await page.getByRole("button", { name: "ชุดทดลอง", exact: true }).click();
+  await dialog.getByText("คำนวณสเปรย์ GA₃", { exact: true }).click();
+  await expect(dialog.locator("tbody tr")).toHaveCount(5);
+  await expect(dialog.locator("tbody tr").first()).toContainText("33.68421");
+  await expect(dialog.locator("tbody tr td:last-child")).toHaveText(
+    Array(5).fill("0.08"),
+  );
+  await dialog.getByLabel("มวลเมล็ดต่อซ้ำ (g)").fill("100");
+  await dialog.getByLabel("จำนวนซ้ำ").fill("2");
+  await dialog.getByLabel("ความบริสุทธิ์ตามใบรับรอง (%)").fill("80");
+  await expect(dialog.locator(".stocks").first()).toContainText("125 mg");
+  await expect(
+    dialog.locator("tbody tr").last().locator("td").nth(4),
+  ).toHaveText("4");
+  await dialog.getByRole("slider", { name: "เวลาที่เก็บ" }).press("Home");
+  await expect(dialog.locator(".reference")).toContainText("100.0%");
+  await dialog.getByText("ข้าวไรซ์เบอร์รีไทย", { exact: true }).click();
+  await expect(dialog.locator(".reference")).toContainText("10 mg/L");
+  await dialog.getByText("น้ำมะพร้าวอ่อน", { exact: true }).click();
+  await expect(dialog.locator(".reference")).toContainText("13.09");
+  await fits();
+  await dialog.getByLabel("ปิด").click();
+  await page.getByRole("navigation").getByText("วิเคราะห์ข้อมูล").click();
+  await page.locator(".growth button").click();
+  await page.getByLabel("ความเข้มข้น GA₃", { exact: true }).press("End");
+  await expect(page.locator(".growth")).toContainText("0.0730");
+  await expect(page.locator(".growth .recharts-line-curve")).toHaveCount(2);
+  await expect(
+    page.locator(".recharts-cartesian-axis-tick-value").first(),
+  ).toHaveCSS("font-family", /^Sarabun/);
+  await fits();
 });

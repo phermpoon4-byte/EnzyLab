@@ -1,5 +1,6 @@
 import {
   useState,
+  useContext,
   useCallback,
   lazy,
   Suspense,
@@ -17,7 +18,7 @@ import {
   Focus,
   RotateCcw,
 } from "lucide-react";
-import { useText } from "../ui";
+import { useText, Language } from "../ui";
 import type { Reading } from "../analysis/records";
 import type { Device } from "./World";
 const World = lazy(() => import("./World"));
@@ -54,9 +55,15 @@ export function Scene({
   onDevice: (id: Device) => void;
   restart: () => void;
 }) {
-  const t = useText();
+  const t = useText(),
+    thai = useContext(Language);
   const [ready, setReady] = useState(false);
-  const [gl, setGL] = useState(supportsGL);
+  const [gl, setGL] = useState<boolean | null>(null);
+  useEffect(() => {
+    // Paint interactive HTML first, especially after a mobile QR scan.
+    const id = requestAnimationFrame(() => setGL(supportsGL()));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const fail = useCallback(() => setGL(false), []);
   const [molecules, mode] = useState(false);
   const [reset, home] = useState(0);
@@ -78,16 +85,20 @@ export function Scene({
   return (
     <div className="scene-frame">
       <section
+        aria-busy={gl !== false && !ready}
         className={
           "scene " + (large ? "large " : "") + (molecules ? "molecular" : "")
         }
       >
-        {gl ? (
+        {gl === null ? (
+          <div className="still" aria-hidden="true" />
+        ) : gl ? (
           <Boundary fail={fail}>
             <Suspense fallback={null}>
               <World
                 {...{
                   data,
+                  thai,
                   molecules,
                   reset,
                   onDevice,

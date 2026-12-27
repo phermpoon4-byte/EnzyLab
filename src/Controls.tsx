@@ -10,7 +10,8 @@ import {
   AudioLines,
   Plus,
 } from "lucide-react";
-import { type Settings, modes } from "./science/model";
+import { AssayControls, useInhibition } from "./Assays";
+import { type Settings, modes, assays } from "./science/model";
 import { Formula, Select, Slider, Toggle, useText } from "./ui";
 import type { Reading } from "./analysis/records";
 import { format } from "./analysis/Plots";
@@ -20,7 +21,8 @@ export function Parameters({
   update,
   reset,
 }: Props & { reset: () => void }) {
-  const t = useText();
+  const t = useText(),
+    inhibition = useInhibition();
   return (
     <section className="card params">
       <div className="row">
@@ -38,7 +40,11 @@ export function Parameters({
       </div>
       <Slider
         icon={<FlaskConical />}
-        title={t("Substrate [S]", "ซับสเตรต [S]")}
+        title={
+          p.assay === "classic"
+            ? t("Substrate [S]", "ซับสเตรต [S]")
+            : t("Starch [S]", "แป้ง [S]")
+        }
         value={p.substrate}
         unit="mM"
         min={0.1}
@@ -48,7 +54,11 @@ export function Parameters({
       />
       <Slider
         icon={<Droplets />}
-        title={t("Enzyme [E]", "เอนไซม์ [E]")}
+        title={
+          p.assay === "classic"
+            ? t("Enzyme [E]", "เอนไซม์ [E]")
+            : t("Basal enzyme [E]", "เอนไซม์ตั้งต้น [E]")
+        }
         value={p.enzyme}
         unit="µM"
         color="#8951ec"
@@ -83,17 +93,9 @@ export function Parameters({
             })
           }
         >
-          {modes.map((m, i) => (
+          {modes.map((m) => (
             <option key={m} value={m}>
-              {t(
-                m,
-                [
-                  "ไม่มี",
-                  "แข่งขัน (Competitive)",
-                  "ไม่แข่งขัน (Non-competitive)",
-                  "Uncompetitive",
-                ][i],
-              )}
+              {inhibition(m)}
             </option>
           ))}
         </Select>
@@ -196,11 +198,26 @@ export function Optics({ p, update, data: d }: Props & { data: Reading }) {
   const t = useText();
   return (
     <>
+      <AssayControls p={p} update={update} />
       <Formula tex="A = ε l c" />
+      {p.assay !== "classic" && (
+        <p>
+          {p.assay === "iodine"
+            ? t(
+                "Absorbance falls as starch is consumed.",
+                "การดูดกลืนแสงลดลงเมื่อแป้งถูกย่อย",
+              )
+            : t(
+                "Absorbance increases with reducing sugar concentration.",
+                "การดูดกลืนแสงเพิ่มตามความเข้มข้นของน้ำตาลรีดิวซ์",
+              )}{" "}
+          · α {format(d.alphaRate)} + β {format(d.betaRate)} µM/s
+        </p>
+      )}
       <Slider
         title={t("Wavelength", "ความยาวคลื่น")}
-        min={340}
-        max={500}
+        min={Math.max(340, assays[p.assay].peak - 95)}
+        max={assays[p.assay].peak + 95}
         value={p.wavelength}
         unit="nm"
         change={(wavelength) => update({ wavelength })}
