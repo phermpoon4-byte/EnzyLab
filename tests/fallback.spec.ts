@@ -49,6 +49,46 @@ test.describe("tablet with no WebGL", () => {
     expect(data[23].enzyme).toBe(0);
     expect(data[23].product).toBe(0);
   });
+  test("structural notes without WebGL, malformed storage and stable optical noise", async ({
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.setItem("enzylab.rows.1", "{}"));
+    await page.reload();
+    await page.getByTitle("Instrument settings").tap();
+    await page.getByText("Baseline drift").tap();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Matched blank subtraction cancels",
+    );
+    await page.getByText("Lab noise").tap();
+    await page.getByLabel("Close").tap();
+    const od = await page.getByTestId("od").innerText();
+    await page.getByRole("slider", { name: "pH" }).press("ArrowRight");
+    await page.getByRole("slider", { name: "Temperature" }).press("ArrowRight");
+    expect(await page.getByTestId("od").innerText()).toBe(od);
+    await page.getByText("Record Data").tap();
+    const nav = page.getByRole("navigation");
+    await nav.getByText("Notebook").tap();
+    await expect(
+      page.getByRole("columnheader", { name: "[S] mM", exact: true }),
+    ).toBeVisible();
+    await nav.getByText("3D Molecules").tap();
+    await expect(page.locator(".source-state")).toHaveText("WebGL unavailable");
+    await page.getByText("-OH", { exact: true }).tap();
+    await expect(page.locator(".molecule-info")).toContainText(
+      "hydrogen bonds",
+    );
+    await page.getByText("View 2ZSH").tap();
+    await expect(page.locator(".molecule-info")).toContainText("Arabidopsis");
+    expect(
+      await page.evaluate(() =>
+        performance
+          .getEntriesByType("resource")
+          .some((r) =>
+            /assets\/(3dmol|three-core|three-renderer)-/.test(r.name),
+          ),
+      ),
+    ).toBe(false);
+  });
   test("Thai and narrow layout", async ({ page }) => {
     await page.getByLabel("Language").selectOption("th");
     await expect(page.locator("h1")).toHaveText("จลนศาสตร์เอนไซม์");

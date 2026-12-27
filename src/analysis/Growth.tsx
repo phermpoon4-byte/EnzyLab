@@ -67,7 +67,7 @@ export function Growth({ initial }: { initial: number }) {
                 data={points}
                 margin={{ top: 10, right: 20, bottom: 6 }}
               >
-                <CartesianGrid stroke="#dfe7f3" strokeDasharray="4 4" />
+                <CartesianGrid stroke="var(--grid)" strokeDasharray="4 4" />
                 <XAxis
                   dataKey="hours"
                   type="number"
@@ -97,7 +97,7 @@ export function Growth({ initial }: { initial: number }) {
                 <Line
                   dataKey="length"
                   name={"GA₃ " + dose + " mg/L"}
-                  stroke="#1767ed"
+                  stroke="var(--blue)"
                   strokeWidth={3}
                   dot={false}
                   isAnimationActive={false}
@@ -105,7 +105,7 @@ export function Growth({ initial }: { initial: number }) {
                 <Line
                   dataKey="control"
                   name={t("Control", "ชุดควบคุม")}
-                  stroke="#00987b"
+                  stroke="var(--jade)"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={false}

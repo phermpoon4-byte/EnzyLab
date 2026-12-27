@@ -30,3 +30,40 @@ State is in mM for S (initial 5), P and inhibitor I, µM for enzyme E (initial 1
 React owns settings, current sample (elapsed, remaining substrate and active fraction), run/pause state, instrument settings, language, notebook and view selection. The initial bench loads a 30 s example for immediate inspection. A fresh run starts at t=0. Changes to composition prepare a new sample. Temperature and pH affect subsequent steps without undoing damage. The simulation advances from elapsed clock deltas. A reading is sampled once per update and reused when recorded. Protocol runs compute fresh independent endpoints without disturbing the bench. Notebook snapshots and language persist in localStorage. Exports flatten recorded snapshots only.
 
 src/science holds pure kinetics and instrument functions, src/analysis holds fitting, statistics and export, src/scene3d renders the bench and instanced particle illustration with a non-WebGL alternative. SVG charts consume the same equations as the bench. Vite builds a client-only application.
+
+## GA₃ Assays
+
+`src/science/ga3.ts` contains deterministic, unit-tested project equations. The lazy `src/analysis/Ga3Simulator.tsx` owns the controls and passes model outputs to Recharts. Leaving the tab resets those controls. These simulations never change the active bench sample, generate replicate observations or enter the notebook ANOVA. The input D is mg active GA₃/kg grain. The bench uses spray concentration G in mg/L. With the project's spray volume, G = 20D.
+
+### Dry malt activity
+
+Evaluate each time at nine D values from 0 to 2 in steps of 0.25. Activity is in U/g dry malt. The α response includes basal activity at D = 0. The β contribution has a small dose dependence in these supplied malting curves. The Virtual Lab retains its independent, dose-invariant β background in µM/s.
+
+| Malting time | α activity | Native β activity |
+| --- | --- | --- |
+| 24 h | 7.5 + 42.5D/(0.45 + D) | 104 + 4.5D |
+| 48 h | 19 + 114D/(0.38 + D) | 114 + 5D |
+| 72 h | 34 + 186D/(0.34 + D) | 120 + 5.5D |
+
+The default 70 °C, 15 min pretreatment with 2 mM CaCl₂ sets β to zero and leaves α unchanged. This is an idealized selectivity assumption. The 20 mM CaCl₂ in the iodine assay is a separate condition. Apparent activity A = α + β. At 72 h, T0 = A(0), T4 = A(2), fold = T4/T0 and β interference = 100β(0)/T0 percent. T4 denotes the highest of the five spray treatments. The extra grid points sample the response between those treatments.
+
+### Stability and growth
+
+- The 30 °C decay calculation uses C(t) = C₀ exp(−kt) in mg/L for t in hours. The pH 5 and 7 rate constants are 0.016 and 0.032 h⁻¹. Half-life = ln(2)/k. The simulated 114 °C autoclave step leaves 7.5% active, followed by pH 7 decay, giving 0.075 C₀ exp(−0.032t). Curves sample 0–96 h every 4 h. The slider evaluates the equation at the selected hour, including hours between plotted points.
+- The acrospire model uses L₀ = 2 mm and K = 30–70 mm. At dose D, r = 0.062 + 0.088D/(0.4+D) h⁻¹. With q = (K−L₀)/L₀, the solution L(t) = K/(1+q exp(−rt)) gives dL/dt = rL(1−L/K). The maximum rate rK/4 occurs at t* = ln(q)/r where L = K/2. The treated and D = 0 curves share K and are evaluated every 3 h through 96 h. The separate Data Analysis seedling study retains its original 120 h cohort and spray-concentration units.
+
+## Structural data and rendering
+
+`src/structural/MolecularLab.tsx` mounts a 3Dmol viewer only after selecting **3D Molecules** and detecting WebGL 2. The bench loads its own Three.js scene on demand. `src/structural/structures.ts` validates HTTP status and coordinate format, cancels pending requests on unmount and falls back on timeout or invalid content.
+
+- [PubChem CID 6466](https://pubchem.ncbi.nlm.nih.gov/compound/6466) provides the GA₃ conformer. The 5.5 s live SDF request falls back to the embedded 47-atom conformer in `src/data/ga3Sdf.ts`. Hydrogens are retained. Functional groups use one-based PubChem serials converted to zero-based atom selections for styles and label anchors. These selections assume the CID 6466 atom order.
+- [RCSB PDB 2ZSH](https://www.rcsb.org/structure/2ZSH) provides the 1.80 Å Arabidopsis GID1A receptor (chain A), GA₃ ligand and GAI DELLA fragment (chain B). The 6.5 s request falls back to `public/fallback/2zsh-lite.pdb`, a solvent-stripped copy with both chains, secondary structure and ligand connectivity. Pocket selection includes whole protein residues within 4.5 Å of GA₃. PDB coordinates are CC0. See [Murase et al., Nature 456, 459–463 (2008)](https://doi.org/10.1038/nature07519).
+- `SignalingDiagram.tsx` relates the receptor structure to cereal aleurone signaling. SLN1 and SLR1 are the barley and rice DELLA examples. The downstream signaling steps are schematic. Structure references provide coordinates and molecular context. The project supplies the activity, stability and growth parameters.
+
+The viewer owns an isolated canvas, cleans up its model and surfaces on unmount and reads the latest spin preference after the request resolves. Language and theme changes update labels and background in place. The Vite compatibility plugin disables 3Dmol's optional evaluation of string callbacks. The app uses function callbacks only. The 3Dmol license ships in `public/3dmol-LICENSE.txt`.
+
+## State and numerical safeguards
+
+- The root reads `enzylab.theme` before paint and persists light/dark alongside `enzylab.thai` and `enzylab.rows.1`. Notebook hydration checks for an array before migrating legacy classic rows. CSV uses CRLF records and doubles embedded quotes in quoted fields.
+- Nonpositive integration intervals leave the sample unchanged. For |k dt| below 10⁻¹² the integrated exposure uses the limit dt. When ε < 10⁻⁶ the inverse optical rate is unavailable. Raw, blank and net absorbance are still recorded.
+- The optical snapshot depends on substrate, elapsed time, remaining substrate and instrument settings. A paused pH or bath change affects kinetics without drawing new noise. Standards only depend on elapsed time when drift is enabled. Matched subtraction removes common drift while independent noise remains.

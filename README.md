@@ -2,6 +2,17 @@
 
 Interactive 3D Virtual Biochemistry & Enzyme Kinetics Lab
 
+[Open EnzyLab](https://phermpoon4-byte.github.io/EnzyLab/) · English and Thai · Desktop, tablet and phone
+
+## Explore the lab
+
+- **Virtual Lab** runs the enzyme kinetics bench and UV–Vis instrument. **Protocol** opens the pipette runner and matched-solvent GA₃ spray calculator.
+- **3D Molecules** displays the actual GA₃ conformer and receptor complex. Drag to rotate, zoom, pause spin, select a functional group or focus the ligand pocket. Follow the interactive cereal aleurone pathway below the viewer.
+- **GA3 Assays** compares α-amylase with and without native β interference, predicts active GA₃ after storage or autoclaving, and plots acrospire length and growth rate over 96 h. These are independent teaching simulations. Changing them leaves the bench and notebook intact.
+- **Data Analysis** retains the kinetics plots, standards, original 120-unit × 5-seed study and protocol statistics. **Notebook** stores results locally, shows initial and remaining substrate and exports CSV or JSON.
+
+Use the header to switch language and light/dark theme. Both preferences persist in the browser. On small screens the five tabs sit along the bottom.
+
 ## GA₃, cereal α-amylase and malting
 
 The default assay is starch–iodine at 580 nm and pH 5.3 with 20 mM CaCl₂.
@@ -26,8 +37,10 @@ uses simulated seedling lengths, independent of the notebook observations.
 
 เลือก **ชุดทดลอง → คำนวณสเปรย์ GA₃** เพื่อกำหนดมวลเมล็ด จำนวนซ้ำ และความบริสุทธิ์ของผง ตัวเลขแสดงปริมาตรรวมสำหรับแต่ละกลุ่ม แยกจากจำนวนซ้ำของหลอดวิเคราะห์ เลือก **วิเคราะห์ข้อมูล → การเติบโตแบบโลจิสติกกับ GA₃** เพื่อดูกราฟจำลอง
 
-ใช้ Node.js 22.12 ขึ้นไป ติดตั้งด้วย `npm ci` แล้วรัน `npm run dev` เปิด URL ที่ Vite แสดง
+ใช้ Node.js 24 ขึ้นไป และ npm 10 ขึ้นไป ติดตั้งด้วย `npm ci` แล้วรัน `npm run dev` เปิด URL ที่ Vite แสดง
 เลือกภาษาไทยหรืออังกฤษที่เมนูรูปโลกในแถบด้านบน
+
+เลือก **โมเลกุล 3 มิติ** เพื่อดูหมู่ฟังก์ชันของ GA₃ ตำแหน่งจับกับตัวรับ และลำดับการส่งสัญญาณในชั้นอะลิวโรน เลือก **การวัด GA₃** เพื่อเปรียบเทียบผลของการกำจัดบีตาอะไมเลส ดูการสลายของ GA₃ ในน้ำ และปรับการเติบโตของยอดอ่อนในช่วง 96 ชั่วโมง แบบจำลองเหล่านี้แยกจากข้อมูลที่วัดในห้องแล็บ เปลี่ยนธีมสว่างหรือมืดได้ที่แถบด้านบน
 
 ## วิธีทดลอง
 
@@ -38,7 +51,16 @@ uses simulated seedling lengths, independent of the notebook observations.
 5. เปิด Protocol เพื่อเลือกชุดควบคุม ชุดเจือจาง จำนวนซ้ำ และเวลาบ่ม Run protocol คำนวณผล ณ เวลาที่เลือกทันที แต่ละหลอดเริ่มจากตัวอย่างใหม่ เปิด Lab noise และเลือกทำซ้ำอย่างน้อย 2 ครั้งเพื่อดูตัวอย่าง ANOVA ที่มีความแปรปรวนภายในกลุ่ม
 6. Data Analysis แสดงสมการและกราฟมาตรฐานของผลิตภัณฑ์จำลอง ส่วน Notebook เก็บข้อมูลดิบและผลสถิติรายชุด ส่งออกเป็น CSV หรือ JSON ก่อนล้างข้อมูลเบราว์เซอร์ ข้อมูลจัดเก็บในเครื่องและไม่ซิงก์ข้ามอุปกรณ์
 
+## Structural references
+
+- [PubChem CID 6466, gibberellic acid](https://pubchem.ncbi.nlm.nih.gov/compound/6466) supplies the 3D conformer.
+- [RCSB PDB 2ZSH](https://www.rcsb.org/structure/2ZSH) supplies the CC0 coordinates for Arabidopsis GID1A–GA₃–GAI at 1.80 Å. See [Murase et al., Nature (2008)](https://doi.org/10.1038/nature07519). The cereal pathway uses barley SLN1 and rice SLR1 as corresponding DELLA examples.
+
+The [3Dmol.js](https://3dmol.org/) viewer requests structures from PubChem and RCSB. A status badge identifies live data or a bundled copy. The bundled PDB omits solvent. On devices without WebGL 2, the signaling diagram, chemistry notes, assay controls, plots and notebook remain available. The malting coefficients are project assumptions and require experimental validation.
+
 ## Build and verify
+
+Use Node.js 24+ and npm 10+ for 3Dmol 3. Run `npm ci` and `npm run dev` for local development.
 
 - `npm run typecheck` checks strict TypeScript.
 - `npm test` runs the numeric and protocol tests.

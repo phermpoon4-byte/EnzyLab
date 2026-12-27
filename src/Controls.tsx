@@ -33,6 +33,7 @@ export function Parameters({
         <button
           className="icon"
           title={t("Reset parameters", "คืนค่าเริ่มต้น")}
+          aria-label={t("Reset parameters", "คืนค่าเริ่มต้น")}
           onClick={reset}
         >
           <RotateCcw size={18} />
@@ -151,6 +152,7 @@ export function Instrument({
           className="icon"
           onClick={configure}
           title={t("Instrument settings", "ตั้งค่าเครื่องวัด")}
+          aria-label={t("Instrument settings", "ตั้งค่าเครื่องวัด")}
         >
           <Settings2 />
         </button>
@@ -199,7 +201,7 @@ export function Optics({ p, update, data: d }: Props & { data: Reading }) {
   return (
     <>
       <AssayControls p={p} update={update} />
-      <Formula tex="A = ε l c" />
+      <Formula tex={"A = \\varepsilon l c"} />
       {p.assay !== "classic" && (
         <p>
           {p.assay === "iodine"
@@ -248,6 +250,14 @@ export function Optics({ p, update, data: d }: Props & { data: Reading }) {
           change={(drift) => update({ drift })}
         />
       </div>
+      {p.drift && p.subtract && (
+        <p>
+          {t(
+            "Matched blank subtraction cancels the shared baseline drift.",
+            "การหักค่าแบลงก์ที่วัดพร้อมกันช่วยหักล้างการเลื่อนของเส้นฐานที่เกิดร่วมกัน",
+          )}
+        </p>
+      )}
       <p>
         {t("Raw sample", "ค่าดิบ")} {d.raw.toFixed(4)} AU ·{" "}
         {t("Sample blank", "แบลงก์")} {d.blank.toFixed(4)} AU

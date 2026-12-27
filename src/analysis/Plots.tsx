@@ -78,7 +78,7 @@ function Plot({
               <stop offset="100%" stopColor={color} stopOpacity=".012" />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="#dfe7f3" strokeDasharray="4 4" />
+          <CartesianGrid stroke="var(--grid)" strokeDasharray="4 4" />
           <XAxis
             {...axes}
             type="number"
@@ -194,7 +194,7 @@ export function KineticPlot({
   const title = inverse
     ? t("Lineweaver–Burk", "ไลน์วีเวอร์–เบิร์ก")
     : t("Michaelis–Menten", "ไมเคลิส–เมนเทน");
-  const color = inverse ? "#8851f4" : "#2764fb";
+  const color = inverse ? "var(--purple)" : "var(--blue)";
   const max = inverse ? 2 : 10;
   const valid = !inverse || k.vmax > 1e-12;
   const points = valid
@@ -264,28 +264,29 @@ export function KineticPlot({
 export function Standard({ p, seconds }: { p: Settings; seconds: number }) {
   const t = useText();
   const { wavelength, subtract, noise, drift, background } = p;
+  const driftTime = drift ? seconds : 0;
   const starch = p.assay === "iodine",
     max = starch ? 10 : 0.1;
   const points = useMemo(
     () =>
       Array.from({ length: 6 }, (_, i) => ({
         x: (i * max) / 5,
-        y: measure(p, (i * max) / 5, seconds).od,
+        y: measure(p, (i * max) / 5, driftTime).od,
       })),
-    [p.assay, wavelength, subtract, noise, drift, background, seconds],
+    [p.assay, wavelength, subtract, noise, drift, background, driftTime],
   );
   const fit = regression(points)!;
   return (
     <section className="card chart">
       <h2>
-        <ChartScatter color="#07998f" />
+        <ChartScatter color="var(--jade)" />
         {t("Standard Curve", "กราฟมาตรฐาน")} · {wavelength} nm
       </h2>
       <Plot
         points={[0, max].map((x) => ({ x, y: x * fit.slope + fit.intercept }))}
         markers={points}
         max={max}
-        color="#07998f"
+        color="var(--jade)"
         xlabel={
           starch
             ? t("Starch (mM)", "แป้ง (mM)")
@@ -301,7 +302,7 @@ export function Standard({ p, seconds }: { p: Settings; seconds: number }) {
           (fit.intercept < 0 ? " - " : " + ") +
           format(Math.abs(fit.intercept)) +
           "\\quad R^2=" +
-          (fit.r2 ?? 0).toFixed(5)
+          (fit.r2 === null ? "\\text{N/A}" : fit.r2.toFixed(5))
         }
       />
       <p>

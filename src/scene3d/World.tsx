@@ -1,5 +1,10 @@
 import { induction } from "../science/malting";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import {
+  Canvas,
+  useFrame,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as T from "three";
@@ -58,13 +63,20 @@ function Bench({
   return (
     <primitive
       object={bench.root}
-      onClick={(e: { delta: number; object: T.Object3D }) => {
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation();
         if (e.delta > 5) return;
         let node = e.object;
-        while (node.parent && node.parent !== bench.root) node = node.parent;
-        const i = bench.root.children.indexOf(node);
-        if (i >= 0)
-          onDevice((["rack", "bath", "uv", "cell", "cell"] as const)[i]);
+        while (node.parent && node !== bench.root && !node.userData.device)
+          node = node.parent;
+        const device: unknown = node.userData.device;
+        if (
+          device === "rack" ||
+          device === "bath" ||
+          device === "uv" ||
+          device === "cell"
+        )
+          onDevice(device);
       }}
     />
   );
@@ -72,6 +84,14 @@ function Bench({
 
 const vec = () =>
   new T.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+const palette = [
+  "#6352ed",
+  "#9076ff",
+  "#5941e3",
+  "#baa0ff",
+  "#ff8446",
+  "#03cee6",
+].map((color) => new T.Color(color));
 function Molecules({ data: d }: { data: Reading }) {
   const geometry = useRef<T.InstancedMesh>(null);
   const particles = useMemo(
@@ -104,7 +124,7 @@ function Molecules({ data: d }: { data: Reading }) {
     function paint(
       pos: T.Vector3,
       r: number,
-      color: string,
+      color: T.Color,
       dx = 0,
       dy = 0,
       dz = 0,
@@ -116,7 +136,7 @@ function Molecules({ data: d }: { data: Reading }) {
       scratch.scale.setScalar(r);
       scratch.updateMatrix();
       mesh.setMatrixAt(index, scratch.matrix);
-      mesh.setColorAt(index++, new T.Color(color));
+      mesh.setColorAt(index++, color);
     }
     for (let i = 0; i < n; i++) {
       const p = particles[i],
@@ -127,6 +147,16 @@ function Molecules({ data: d }: { data: Reading }) {
         p.pos.copy(particles[p.bound].pos);
         p.pos.x += 0.27;
       } else {
+        const released = p.bound >= 0;
+        if (released) {
+          if (!enzyme && p.bound < enzymes) {
+            const center = particles[p.bound].pos;
+            // Move toward the interior, past the capture sphere even near a wall.
+            p.vel.set(center.x > 0 ? -1 : 1, 0, 0);
+            p.pos.copy(center).addScaledVector(p.vel, 0.52);
+          }
+          p.bound = -1;
+        }
         p.pos.addScaledVector(p.vel, speed * (enzyme ? 0.64 : 1.55));
         for (const axis of ["x", "y", "z"] as const) {
           const limit = axis === "x" ? 5.25 : axis === "y" ? 1.86 : 2;
@@ -135,7 +165,7 @@ function Molecules({ data: d }: { data: Reading }) {
             p.vel[axis] *= -1;
           }
         }
-        if (!enzyme)
+        if (!enzyme && !released)
           for (let j = 0; j < enzymes; j++) {
             const e = particles[j];
             if (e.pos.distanceToSquared(p.pos) > 0.23) continue;
@@ -153,11 +183,12 @@ function Molecules({ data: d }: { data: Reading }) {
           }
       }
       if (enzyme) {
-        paint(p.pos, 0.294, "#6352ed", -0.11);
-        paint(p.pos, 0.22, "#9076ff", 0.055, 0.205);
-        paint(p.pos, 0.204, "#5941e3", 0.08, -0.18);
-        paint(p.pos, 0.16, "#baa0ff", -0.21, 0.065, 0.195);
-      } else paint(p.pos, inhib ? 0.128 : 0.116, inhib ? "#ff8446" : "#03cee6");
+        paint(p.pos, 0.294, palette[0], -0.11);
+        paint(p.pos, 0.22, palette[1], 0.055, 0.205);
+        paint(p.pos, 0.204, palette[2], 0.08, -0.18);
+        paint(p.pos, 0.16, palette[3], -0.21, 0.065, 0.195);
+      } else
+        paint(p.pos, inhib ? 0.128 : 0.116, inhib ? palette[4] : palette[5]);
     }
     mesh.count = index;
     mesh.instanceMatrix.needsUpdate = true;
@@ -194,15 +225,18 @@ function Camera({
     cam.fov = T.MathUtils.radToDeg(
       2 * Math.atan(Math.max(5.5, (13.48 * size.height) / size.width) / 40),
     );
-    cam.position.set(
+    cam.updateProjectionMatrix();
+    invalidate();
+  }, [camera, size, invalidate]);
+  useLayoutEffect(() => {
+    camera.position.set(
       0,
       target + (molecules ? 0 : 6.45),
       molecules ? 20 : 18.93,
     );
-    cam.lookAt(0, target, 0);
-    cam.updateProjectionMatrix();
+    camera.lookAt(0, target, 0);
     invalidate();
-  }, [camera, size, molecules, reset, target, invalidate]);
+  }, [camera, molecules, reset, target, invalidate]);
   useLayoutEffect(() => {
     const el = gl.domElement;
     el.addEventListener("webglcontextlost", onFail);

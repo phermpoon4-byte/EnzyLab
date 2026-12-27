@@ -52,12 +52,16 @@ export function runProtocol(p: Settings, plan: Plan): Row[] {
     })),
   );
 }
+function csvField(value: Row[keyof Row]) {
+  const text = String(value ?? "");
+  return /[,"\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
+}
 export function csv(rows: Row[]) {
   if (!rows.length) return "";
   const keys = Object.keys(rows[0]) as (keyof Row)[];
   return [
-    keys.join(","),
-    ...rows.map((row) => keys.map((key) => row[key] ?? "").join(",")),
+    keys.map(csvField).join(","),
+    ...rows.map((row) => keys.map((key) => csvField(row[key])).join(",")),
   ].join("\r\n");
 }
 export function download(rows: Row[], format: "csv" | "json") {

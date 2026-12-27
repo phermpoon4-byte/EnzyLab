@@ -293,6 +293,7 @@ export function Notebook({
                     "GA₃ mg/L",
                     t("β inactivated", "ยับยั้งบีตา"),
                     "[S]₀ mM",
+                    "[S] mM",
                     "[E] µM",
                     "°C",
                     "pH",
@@ -326,6 +327,7 @@ export function Notebook({
                           ? t("Yes", "ใช่")
                           : t("No", "ไม่"),
                       format(r.substrate),
+                      format(r.s),
                       r.enzyme,
                       r.temp,
                       r.ph,

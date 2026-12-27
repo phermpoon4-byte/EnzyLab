@@ -1,7 +1,19 @@
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useMemo, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+  lazy,
+  Suspense,
+} from "react";
 import {
   FlaskConical,
+  Atom,
+  Sprout,
+  Moon,
+  Sun,
   BookOpen,
   ChartNoAxesCombined,
   Globe,
@@ -16,13 +28,13 @@ import { AssayControls } from "./Assays";
 import { Growth } from "./analysis/Growth";
 import { Spray, initialSpray } from "./analysis/Spray";
 import "./fonts.css";
-import "katex/dist/katex.min.css";
 import "./styles.css";
 import {
   advance,
   preset,
   fresh,
   snapshot,
+  observe,
   type Settings,
 } from "./science/model";
 import { Language, Modal, Formula } from "./ui";
@@ -33,6 +45,8 @@ import { runProtocol, type Row, type Plan } from "./analysis/records";
 import { Scene } from "./scene3d/Scene";
 import type { Device } from "./scene3d/World";
 
+const MolecularLab = lazy(() => import("./structural/MolecularLab"));
+const Ga3Simulator = lazy(() => import("./analysis/Ga3Simulator"));
 type Overlay = Device | "help" | "mm" | "lb" | null;
 const initial = preset("iodine");
 const example = (p = initial) => advance(p, fresh(p), 30);
@@ -46,27 +60,55 @@ function saved<T>(key: string, fallback: T): T {
 function App() {
   const [thai, setThai] = useState(() => saved("enzylab.thai", false));
   const t = (en: string, th: string) => (thai ? th : en);
-  const [page, navigate] = useState(0);
+  const [page, setPage] = useState(0);
+  function navigate(index: number) {
+    setPage(index);
+    window.scrollTo(0, 0);
+  }
+  const [dark, setDark] = useState(() =>
+    document.documentElement.classList.contains("dark"),
+  );
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#091528" : "#edf4ff");
+    try {
+      localStorage.setItem("enzylab.theme", dark ? "dark" : "light");
+    } catch {
+      /* Theme remains usable in memory. */
+    }
+  }, [dark]);
   const [modal, open] = useState<Overlay>(null);
   const [p, set] = useState(initial);
   const [sample, load] = useState(example);
   const [status, state] = useState<"ready" | "running" | "paused">("ready");
-  const [rows, save] = useState<Row[]>(() =>
-    saved<Row[]>("enzylab.rows.1", []).map((row) =>
-      row.assay
-        ? row
-        : {
-            ...row,
-            assay: "classic",
-            ga3: 0,
-            inactivateBeta: false,
-            calcium: 0,
-            alphaRate: row.rate,
-            betaRate: 0,
-            analyte: row.product,
-          },
-    ),
-  );
+  const [rows, save] = useState<Row[]>(() => {
+    const stored = saved<Row[]>("enzylab.rows.1", []);
+    if (!Array.isArray(stored)) return [];
+    return stored
+      .filter(
+        (row) =>
+          row &&
+          typeof row.s === "number" &&
+          typeof row.batch === "string" &&
+          typeof row.od === "number",
+      )
+      .map((row) =>
+        row.assay
+          ? row
+          : {
+              ...row,
+              assay: "classic",
+              ga3: 0,
+              inactivateBeta: false,
+              calcium: 0,
+              alphaRate: row.rate,
+              betaRate: 0,
+              analyte: row.product,
+            },
+      );
+  });
   const [cast, showCast] = useState(false);
   const [spray, setSpray] = useState(initialSpray);
   const [plan, setPlan] = useState<Plan>({
@@ -83,7 +125,28 @@ function App() {
   const [toast, notify] = useState(0);
   const [storageError, error] = useState(false);
   const running = status === "running";
-  const data = useMemo(() => snapshot(p, sample), [p, sample]);
+  const { assay, substrate, wavelength, background, noise, drift, subtract } =
+    p;
+  const { s, seconds } = sample;
+  const optics = useMemo(
+    () =>
+      observe(
+        { assay, substrate, wavelength, background, noise, drift, subtract },
+        { s, seconds },
+      ),
+    [
+      assay,
+      substrate,
+      wavelength,
+      background,
+      noise,
+      drift,
+      subtract,
+      s,
+      seconds,
+    ],
+  );
+  const data = useMemo(() => snapshot(p, sample, optics), [p, sample, optics]);
   useEffect(() => {
     document.documentElement.lang = thai ? "th" : "en";
     try {
@@ -154,7 +217,30 @@ function App() {
     t("Enzyme Kinetics", "จลนศาสตร์เอนไซม์"),
     t("Data Analysis", "วิเคราะห์ข้อมูล"),
     t("Lab Notebook", "สมุดบันทึก"),
+    t("3D Molecules", "โมเลกุล 3 มิติ"),
+    t("GA3 Assays", "การวัด GA₃"),
   ];
+  const tabs = [
+    { index: 0, label: t("Virtual Lab", "ห้องแล็บ"), Icon: FlaskConical },
+    { index: 3, label: titles[3], Icon: Atom },
+    { index: 4, label: titles[4], Icon: Sprout },
+    { index: 1, label: titles[1], Icon: ChartNoAxesCombined },
+    { index: 2, label: t("Notebook", "สมุดบันทึก"), Icon: BookOpen },
+  ];
+  const navigation = tabs.map(({ index, label, Icon }) => (
+    <button
+      key={index}
+      aria-current={page === index ? "page" : undefined}
+      onClick={() => navigate(index)}
+    >
+      <Icon />
+      <span>{label}</span>
+      {index === 2 && rows.length > 0 && <small>{rows.length}</small>}
+    </button>
+  ));
+  const themeLabel = dark
+    ? t("Light theme", "ธีมสว่าง")
+    : t("Dark theme", "ธีมมืด");
   const dialogs = {
     help: t("Lab guide", "คู่มือห้องแล็บ"),
     uv: t("Spectrophotometer", "เครื่องวัดการดูดกลืนแสง"),
@@ -179,25 +265,7 @@ function App() {
               Enzy<span>Lab</span>
             </span>
           </button>
-          <nav>
-            {[FlaskConical, ChartNoAxesCombined, BookOpen].map((Icon, i) => (
-              <button
-                key={i}
-                aria-current={page === i ? "page" : undefined}
-                onClick={() => navigate(i)}
-              >
-                <Icon />
-                {
-                  [
-                    t("Virtual Lab", "ห้องแล็บ"),
-                    titles[1],
-                    t("Notebook", "สมุดบันทึก"),
-                  ][i]
-                }
-                {i === 2 && rows.length > 0 && <small>{rows.length}</small>}
-              </button>
-            ))}
-          </nav>
+          <nav className="desktop-nav">{navigation}</nav>
           <div className="utilities">
             <div className="language">
               <Globe size={18} />
@@ -214,6 +282,15 @@ function App() {
             </div>
             <button
               className="icon"
+              title={themeLabel}
+              aria-label={themeLabel}
+              onClick={() => setDark((v) => !v)}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+            <button
+              className="icon"
+              aria-label={dialogs.help}
               title={dialogs.help}
               onClick={() => open("help")}
             >
@@ -222,6 +299,7 @@ function App() {
           </div>
         </div>
       </header>
+      <nav className="mobile-nav md:hidden">{navigation}</nav>
       <main className="shell">
         <div className="row title">
           <div className="flex gap-4 items-center">
@@ -307,10 +385,44 @@ function App() {
             <Growth initial={p.ga3} />
             <Statistics rows={rows} protocol={protocol} />
           </div>
+        ) : page === 3 || page === 4 ? (
+          <Suspense
+            fallback={
+              <p className="card" role="status">
+                {t("Loading lab…", "กำลังโหลดห้องแล็บ…")}
+              </p>
+            }
+          >
+            {page === 3 ? <MolecularLab dark={dark} /> : <Ga3Simulator />}
+          </Suspense>
         ) : (
           <Notebook rows={rows} protocol={protocol} clear={() => save([])} />
         )}
       </main>
+      <footer className="shell">
+        <p>
+          {t(
+            "The Virtual Lab models enzyme kinetics and optics. The GA₃ tabs use deposited structures and illustrative malting models.",
+            "ห้องแล็บจำลองจลนศาสตร์เอนไซม์และการวัดแสง ส่วนแท็บ GA₃ ใช้โครงสร้างจากฐานข้อมูลและแบบจำลองการทำมอลต์เพื่อการศึกษา",
+          )}
+        </p>
+        <a
+          href="https://www.rcsb.org/structure/2ZSH"
+          target="_blank"
+          rel="noreferrer"
+        >
+          RCSB PDB 2ZSH
+        </a>{" "}
+        ({t("coordinates", "พิกัด")} CC0) · Murase {t("et al.", "และคณะ")},{" "}
+        <em>Nature</em> 2008 ·{" "}
+        <a
+          href="https://pubchem.ncbi.nlm.nih.gov/compound/6466"
+          target="_blank"
+          rel="noreferrer"
+        >
+          PubChem CID 6466
+        </a>
+      </footer>
       {modal && (
         <Modal title={dialogs[modal]} close={() => open(null)}>
           {modal === "rack" && (

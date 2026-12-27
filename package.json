@@ -16,6 +16,7 @@
     "@fontsource/sarabun": "^6.0.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "3dmol": "^3.0.0",
     "jstat": "^1.9.6",
     "katex": "^0.19.3",
     "lucide-react": "^1.96.0",

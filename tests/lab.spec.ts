@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { GA3_OFFLINE_SDF } from "../src/data/ga3Sdf";
 import { readFile } from "node:fs/promises";
 test("interactive WebGL bench, parameters, timer, notebook and CSV", async ({
   page,
@@ -151,4 +152,105 @@ test("cereal assays, β background, Thai type, spray, growth and export", async 
     page.locator(".recharts-cartesian-axis-tick-value").first(),
   ).toHaveCSS("font-family", /^Sarabun/);
   await fits();
+});
+
+test("3D Molecules loads on demand, preserves pause, and displays both structures", async ({
+  page,
+}) => {
+  let loads = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("https://pubchem.ncbi.nlm.nih.gov/**", async (route) => {
+    loads++;
+    await pending;
+    await route.fulfill({ contentType: "text/plain", body: GA3_OFFLINE_SDF });
+  });
+  // A captive portal can return HTML with HTTP 200. Use the real bundled PDB in this case.
+  await page.route("https://files.rcsb.org/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<html>Offline</html>" }),
+  );
+  const chunks: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/assets/")) chunks.push(r.url());
+  });
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  expect(chunks.some((url) => url.includes("/3dmol-"))).toBe(false);
+  await page.getByRole("navigation").getByText("3D Molecules").click();
+  await btn("Pause spin").click();
+  release();
+  await expect(page.locator(".source-state")).toHaveText("Live");
+  await expect(page.locator(".mol-canvas canvas").first()).toBeVisible();
+  expect(chunks.some((url) => url.includes("/3dmol-"))).toBe(true);
+  await expect(btn("Spin")).toHaveAttribute("aria-pressed", "false");
+  await btn("-COOH").click();
+  await expect(page.locator(".molecule-info")).toContainText("carboxylic acid");
+  await btn("-OH").click();
+  await btn("γ-Lactone").click();
+  await btn("Stick").click();
+  await btn("VDW Surface").click();
+  await expect(page.locator(".surface-note")).toHaveCount(0);
+  await btn("Reset View").click();
+  await btn("Dark theme").click();
+  await page.getByLabel("Language").selectOption("th");
+  await expect(page.locator(".source-state")).toHaveText("ออนไลน์");
+  expect(loads).toBe(1);
+  await page.getByLabel("ภาษา").selectOption("en");
+  await page.getByText("DELLA degradation").click();
+  await expect(page.locator(".cascade")).toContainText("26S");
+  await btn("View 2ZSH").click();
+  await expect(page.locator(".source-state")).toHaveText("Offline copy");
+  await btn("Focus GA3 Pocket").click();
+  await expect(page.locator(".molecule-info")).toContainText("4.5 Å");
+  await btn("Reset View").click();
+  await page.getByRole("navigation").getByText("Notebook").click();
+});
+test("GA3 Assays links heat, decay and growth controls to the models and preserves theme", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation");
+  await page.getByLabel("Dark theme").click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await nav.getByText("GA3 Assays").click();
+  const cards = page.locator(".simulator");
+  await expect(cards).toHaveCount(3);
+  const heat = page.getByLabel("Heat pretreatment");
+  await expect(heat).toBeChecked();
+  await expect(cards.first()).toContainText("34.0 U/g");
+  await heat.uncheck();
+  await expect(page.getByRole("alert")).toContainText("Native β-amylase");
+  await expect(cards.first()).toContainText("154.0 U/g");
+  await expect(cards.first()).toContainText("77.9%");
+  await heat.check();
+  await expect(cards.first()).toContainText("0.0%");
+  await page.getByRole("button", { name: "40 mg/L" }).click();
+  await page
+    .getByRole("slider", { name: "Benchtop hold time", exact: true })
+    .press("Home");
+  await expect(cards.nth(1)).toContainText("3.00 mg/L");
+  await expect(cards.nth(1)).toContainText("43.32 h");
+  await expect(cards.nth(1)).toContainText("21.66 h");
+  await page.getByLabel("Show autoclaved curve").uncheck();
+  await expect(cards.nth(1).locator(".recharts-line-curve")).toHaveCount(2);
+  await page
+    .getByRole("slider", { name: "GA₃ dose", exact: true })
+    .press("End");
+  await page
+    .getByRole("slider", { name: "Carrying capacity K", exact: true })
+    .press("End");
+  await page.getByRole("button", { name: "Growth rate dL/dt" }).click();
+  await expect(cards.last()).toContainText("2.368 mm/h");
+  await expect(cards.last().locator(".recharts-line-curve")).toHaveCount(2);
+  await page.getByLabel("Light theme").click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.getByLabel("Language").selectOption("th");
+  await expect(cards.first()).toContainText("ปรับสภาพด้วยความร้อน");
+  await expect(cards.first().locator(".recharts-legend-wrapper")).toHaveCSS(
+    "font-family",
+    /^Sarabun/,
+  );
 });

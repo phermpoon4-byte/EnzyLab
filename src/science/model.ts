@@ -99,9 +99,12 @@ export const fresh = (p: Settings) => ({
 });
 export type Sample = ReturnType<typeof fresh>;
 export function advance(p: Settings, sample: Sample, dt: number): Sample {
+  if (dt <= 0) return sample;
   const { km, vmax, loss } = kinetics(p, sample.active);
   const { s, seconds, active } = sample;
-  const dose = ((vmax / 1000) * -Math.expm1(-dt * loss)) / loss;
+  const exposure =
+    Math.abs(dt * loss) < 1e-12 ? dt : -Math.expm1(-dt * loss) / loss;
+  const dose = (vmax / 1000) * exposure;
   // Solve in log(Sold/Snew) to avoid cancellation near complete depletion.
   let lo = 0,
     hi = dose / km;
@@ -132,37 +135,58 @@ function gaussian() {
     Math.cos(2 * Math.PI * Math.random())
   );
 }
-export function measure(p: Settings, analyte: number, seconds: number) {
+type OpticalSettings = Pick<
+  Settings,
+  | "assay"
+  | "substrate"
+  | "wavelength"
+  | "background"
+  | "noise"
+  | "drift"
+  | "subtract"
+>;
+export function measure(p: OpticalSettings, analyte: number, seconds: number) {
   const offset = p.background + (p.drift ? 0.0002 * seconds : 0);
   const error = () => (p.noise ? 0.004 * gaussian() : 0);
   const blank = offset + error();
   const raw = absorbance(analyte, p.wavelength, 1, p.assay) + offset + error();
   const od = raw - (p.subtract ? blank : 0);
-  const concentration = od / epsilon(p.wavelength, p.assay);
+  const coefficient = epsilon(p.wavelength, p.assay);
+  if (seconds <= 0 || coefficient < 1e-6)
+    return { raw, blank, od, averageRate: null };
+  const concentration = od / coefficient;
   const converted =
     p.assay === "iodine" ? p.substrate - concentration : concentration;
   return {
     raw,
     blank,
     od,
-    averageRate: seconds > 0 ? (converted * 1000) / seconds : null,
+    averageRate: (converted * 1000) / seconds,
   };
 }
-export function snapshot(p: Settings, sample: Sample) {
+export function observe(
+  p: OpticalSettings,
+  sample: Pick<Sample, "s" | "seconds">,
+) {
   const product = p.substrate - sample.s;
   const analyte = p.assay === "iodine" ? sample.s : product;
+  return { product, analyte, ...measure(p, analyte, sample.seconds) };
+}
+export function snapshot(
+  p: Settings,
+  sample: Sample,
+  optics = observe(p, sample),
+) {
   const { km, vmax, rate, alphaVmax, betaVmax } = kinetics(p, sample.active);
   return {
     ...p,
     ...sample,
-    product,
-    analyte,
+    ...optics,
     calcium: assays[p.assay].calcium,
     alphaRate: (alphaVmax * sample.s) / (km + sample.s),
     betaRate: (betaVmax * sample.s) / (km + sample.s),
     km,
     vmax,
     rate: rate(sample.s),
-    ...measure(p, analyte, sample.seconds),
   };
 }

@@ -81,3 +81,25 @@ test("sample SD and F distribution for two groups", () => {
     ]),
   ).toBeNull();
 });
+test("non-positive time steps preserve the current sample", () => {
+  const sample = advance(p, fresh(p), 15);
+  expect(advance(p, sample, 0)).toBe(sample);
+  expect(advance(p, sample, -1)).toBe(sample);
+});
+test("negligible thermal loss approaches integration with constant active enzyme", () => {
+  const cold = { ...p, temp: -50 };
+  const dt = 10;
+  const k = kinetics(cold);
+  expect(k.loss * dt).toBeLessThan(1e-12);
+  const { s } = advance(cold, fresh(cold), dt);
+  expect(p.substrate - s + k.km * Math.log(p.substrate / s)).toBeCloseTo(
+    (k.vmax * dt) / 1000,
+    13,
+  );
+});
+test("off-band measurement keeps raw absorbance but suppresses unstable inverse rate", () => {
+  const result = measure({ ...p, wavelength: 720 }, 0.05, 30);
+  expect(result.averageRate).toBeNull();
+  expect(result.raw).toBeCloseTo(p.background, 10);
+  expect(measure(p, 0.05, 30).averageRate).toBeCloseTo(50 / 30, 10);
+});

@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useRef,
   useLayoutEffect,
@@ -7,18 +9,24 @@ import {
   type CSSProperties,
 } from "react";
 import { X, ChevronDown } from "lucide-react";
-import katex from "katex";
+
 export const Language = createContext(false);
 export function useText() {
   const thai = useContext(Language);
   return (en: string, th: string) => (thai ? th : en);
 }
+const MathFormula = lazy(() => import("./Formula"));
 export function Formula({ tex }: { tex: string }) {
   return (
-    <div
-      className="formula"
-      dangerouslySetInnerHTML={{ __html: katex.renderToString(tex) }}
-    />
+    <Suspense
+      fallback={
+        <div className="formula" aria-busy="true">
+          …
+        </div>
+      }
+    >
+      <MathFormula tex={tex} />
+    </Suspense>
   );
 }
 export function Modal({
@@ -34,13 +42,16 @@ export function Modal({
   const t = useText();
   useLayoutEffect(() => {
     const el = ref.current!;
-    el.showModal();
+    if (!el.open) el.showModal();
     return () => el.close();
   }, []);
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}

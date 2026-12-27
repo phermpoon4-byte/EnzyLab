@@ -71,7 +71,8 @@ export function Scene({
   useEffect(() => {
     if (!large) return;
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") expand(false);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+        expand(false);
     };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
@@ -139,6 +140,7 @@ export function Scene({
           {gl && (
             <button
               title={t("Reset view", "คืนมุมกล้อง")}
+              aria-label={t("Reset view", "คืนมุมกล้อง")}
               onClick={() => home(reset + 1)}
             >
               <Focus />
@@ -170,6 +172,7 @@ export function Scene({
           <time>{clock}</time>
           <button
             title={t("New sample at 0 s", "เริ่มตัวอย่างใหม่ที่ 0 วินาที")}
+            aria-label={t("New sample at 0 s", "เริ่มตัวอย่างใหม่ที่ 0 วินาที")}
             onClick={restart}
           >
             <RotateCcw size={15} />

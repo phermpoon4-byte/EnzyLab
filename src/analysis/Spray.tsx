@@ -1,3 +1,4 @@
+import { K_PH5, K_PH7 } from "../science/ga3";
 import { useState } from "react";
 import { Droplets, Sprout } from "lucide-react";
 import { sprayPlan, stability } from "../science/malting";
@@ -165,7 +166,7 @@ function Reference() {
         unit={t("h", "ชม.")}
       />
       <div className="stocks">
-        {[0.016, 0.032].map((k, i) => {
+        {[K_PH5, K_PH7].map((k, i) => {
           const result = stability(k, hours);
           return (
             <div key={k}>

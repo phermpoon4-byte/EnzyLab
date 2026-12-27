@@ -259,6 +259,7 @@ export function makeBench() {
   }
   // Brushed steel rack with bored holders
   const rack = group(root, -3.91, 0, 1.16, 0.36);
+  rack.userData.device = "rack";
   shadow(rack, 0, 0, 6.25, 2.76);
   shadow(rack, 0, 0, 5, 1.35);
   box(rack, metal, 3.65, 0.16, 1, 0, 0.13, 0, 0.055);
@@ -304,6 +305,7 @@ export function makeBench() {
   );
   // Thermostatic bath
   const bath = group(root, -0.85, 0, -1.8, 0.18);
+  bath.userData.device = "bath";
   shadow(bath, 0, 0, 7.6, 6);
   feet(bath, 1.42, 1.1);
   box(bath, trim, 3.36, 0.22, 2.78, 0, 0.25, 0, 0.09);
@@ -347,6 +349,7 @@ export function makeBench() {
   box(bath, blue, 3.46, 0.098, 2.9, 0, 0.405, 0.033);
   // UV-Vis
   const uv = group(root, 3.55, 0, 0.33, -0.51);
+  uv.userData.device = "uv";
   uv.scale.setScalar(0.94);
   shadow(uv, 0, 0, 8, 6.2);
   shadow(uv, 0, 0.26, 6.3, 5.3);
@@ -391,6 +394,7 @@ export function makeBench() {
   // Optical cells
   for (let i = 0; i < 2; i++) {
     const cell = group(root, -0.65 + i * 0.71, 0, 2.39 - i * 0.19, -0.22);
+    cell.userData.device = "cell";
     shadow(cell, 0, 0, 1.86, 1.4);
     box(cell, glass, 0.508, 1.38, 0.508, 0, 0.71, 0, 0.014);
     box(cell, i ? liquid : liquids[4], 0.438, 0.89, 0.438, 0, 0.555, 0, 0.014);
